@@ -1,4 +1,4 @@
-import type { Agent, InsurerPartner, Mission, SupportContact, SupportTicket, TicketStatus } from '../types'
+import type { Agent, AgentAccessCode, InsurerPartner, Mission, SupportContact, SupportTicket, TicketStatus } from '../types'
 import { SERVICE_URL } from '../data/extraction'
 
 /**
@@ -121,6 +121,48 @@ export async function saveAgent(agent: Agent, agentCode: string): Promise<boolea
 export async function deleteAgent(id: string, agentCode: string): Promise<boolean> {
   try {
     const { status } = await call(`/agents/${encodeURIComponent(id)}`, { method: 'DELETE', headers: headers({ agentCode }) })
+    return status === 200
+  } catch {
+    return false
+  }
+}
+
+/** Identité liée au code saisi sur ce téléphone (code personnel d'un agent, code de l'administratrice…). */
+export type AgentIdentity = { role: 'admin' | 'commun' } | { role: 'agent'; agentId: string; name: string }
+
+export async function fetchIdentity(agentCode: string): Promise<AgentIdentity | undefined> {
+  try {
+    const { status, body } = await call('/me', { headers: headers({ agentCode }) })
+    return status === 200 && typeof body.role === 'string' ? (body as AgentIdentity) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Codes personnels des agents (administratrice). */
+export async function listAccessCodes(adminCode: string): Promise<{ codes: AgentAccessCode[]; sharedCodeAccepted: boolean } | { error: string }> {
+  try {
+    const { status, body } = await call('/codes', { headers: { 'X-Admin-Code': adminCode } })
+    if (status === 200 && Array.isArray(body.codes)) return { codes: body.codes as AgentAccessCode[], sharedCodeAccepted: !!body.sharedCodeAccepted }
+    return { error: typeof body.error === 'string' ? body.error : status === 404 || status === 405 ? 'Mettez à jour le service Cloudflare (version 12) pour utiliser les codes personnels.' : `Erreur ${status}` }
+  } catch {
+    return { error: 'Pas de connexion' }
+  }
+}
+
+export async function createAccessCode(adminCode: string, name: string): Promise<{ agentId: string; name: string; code: string } | { error: string }> {
+  try {
+    const { status, body } = await call('/codes', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Code': adminCode }, body: JSON.stringify({ name }) })
+    if (status === 200 && typeof body.code === 'string') return body as { agentId: string; name: string; code: string }
+    return { error: typeof body.error === 'string' ? body.error : `Erreur ${status}` }
+  } catch {
+    return { error: 'Pas de connexion' }
+  }
+}
+
+export async function revokeAccessCode(adminCode: string, agentId: string): Promise<boolean> {
+  try {
+    const { status } = await call(`/codes/${encodeURIComponent(agentId)}`, { method: 'DELETE', headers: { 'X-Admin-Code': adminCode } })
     return status === 200
   } catch {
     return false

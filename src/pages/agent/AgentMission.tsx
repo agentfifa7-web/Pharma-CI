@@ -81,6 +81,7 @@ export default function AgentMission() {
           {m.status === 'payee' && (m.remote ? (
             <ActionCard step="Nouvelle mission" title="Acceptez-vous cette mission ?" icon={<ClipboardCheck size={18} />}>
               <p className="text-sm text-slate-600">Livraison à <b>{m.deliveryAddress}</b>. Budget médicaments estimé : <b>{fcfa(m.estimate.medications)}</b>.</p>
+              {m.masked && <p className="mt-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">🔒 Pour protéger le patient, son nom, son téléphone, son adresse exacte et la photo de l'ordonnance s'affichent seulement après que vous avez accepté la mission.</p>}
               {me ? (
                 <Button size="lg" variant="accent" className="mt-3 w-full" onClick={() => acceptMission(m.id)}><Check size={18} /> Accepter la mission</Button>
               ) : (

@@ -6,6 +6,15 @@ name: Synchronisation des pharmacies
 on:
   schedule:
     - cron: '17 6 * * *' # tous les jours à 06:17 (heure d'Abidjan = UTC)
+    # Le tour de garde change le samedi à 8 h. GitHub lance souvent les tâches programmées avec plusieurs heures
+    # de retard (voire pas du tout) : on multiplie les passages du vendredi soir au samedi après-midi
+    # pour que la nouvelle liste arrive le plus tôt possible.
+    - cron: '47 18 * * 5' # vendredi 18:47
+    - cron: '47 22 * * 5' # vendredi 22:47
+    - cron: '7 4 * * 6'   # samedi 04:07
+    - cron: '37 8 * * 6'  # samedi 08:37
+    - cron: '37 10 * * 6' # samedi 10:37
+    - cron: '37 13 * * 6' # samedi 13:37
   workflow_dispatch:
     inputs:
       garde_only:

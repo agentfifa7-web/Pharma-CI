@@ -11,7 +11,8 @@
  *  - GEMINI_API_KEY   (secret, obligatoire) clé créée sur https://aistudio.google.com/apikey
  *  - GEMINI_MODEL     (facultatif) modèle Gemini essayé en premier (sinon gemini-flash-latest)
  *  - ALLOWED_ORIGINS  (facultatif) origines autorisées, séparées par des virgules
- *  - AGENT_CODE       (secret, pour les missions) code d'accès remis aux agents de livraison
+ *  - AGENT_CODE       (secret, ancien code commun des agents) : n'est plus accepté dès que l'administratrice a créé
+ *                      au moins un code personnel d'agent (Admin → Agents → Codes personnels)
  *  - ADMIN_CODE       (secret) code de l'administratrice : ouvre l'espace Admin du site (et vaut aussi code agent)
  *  - DB               (liaison D1, pour les missions) base de données partagée entre patients et agents
  *
@@ -23,7 +24,7 @@
  */
 
 const DEFAULT_ORIGINS = ['https://www.pharma-ci.org', 'https://pharma-ci.org', 'https://agentfifa7-web.github.io', 'http://localhost:5173', 'http://localhost:4173']
-const VERSION = 11
+const VERSION = 12
 const MAX_FILES = 6
 const MAX_BYTES = 12 * 1024 * 1024 // total des fichiers (base64 décodé)
 const MIME_OK = /^(image\/(jpeg|png|webp|heic|heif)|application\/pdf)$/
@@ -116,8 +117,20 @@ export default {
     if (url.pathname === '/admin-check') {
       if (!allowed) return json({ error: 'Origine non autorisée' }, 403)
       if (!env.ADMIN_CODE) return json({ error: "Le code administrateur n'est pas encore configuré (secret ADMIN_CODE chez Cloudflare)." }, 503)
-      if ((request.headers.get('X-Admin-Code') ?? '') !== env.ADMIN_CODE) return json({ error: 'Code administrateur incorrect' }, 401)
+      if (await tooManyFailures(request, env)) return json({ error: TOO_MANY }, 429)
+      if (!isAdmin(request, env)) {
+        await recordFailure(request, env)
+        return json({ error: 'Code administrateur incorrect' }, 401)
+      }
       return json({ admin: true })
+    }
+    if (url.pathname === '/me' || url.pathname.startsWith('/codes')) {
+      if (!allowed) return json({ error: 'Origine non autorisée' }, 403)
+      try {
+        return url.pathname === '/me' ? await handleMe(request, env, json) : await handleCodes(request, env, url, json)
+      } catch (e) {
+        return json({ error: `Erreur de la base de données : ${String(e?.message ?? e).slice(0, 200)}` }, 500)
+      }
     }
     if (url.pathname.startsWith('/partners')) {
       if (!allowed) return json({ error: 'Origine non autorisée' }, 403)
@@ -146,14 +159,17 @@ export default {
     if (request.method === 'GET') {
       const info = { ok: true, service: 'PHARMA CI — lecture des ordonnances', version: VERSION, configured: !!env.GEMINI_API_KEY, missions: !!env.DB, agentCode: !!env.AGENT_CODE, adminCode: !!env.ADMIN_CODE }
       // https://…workers.dev/?diagnostic : vérifie la clé et la disponibilité de chaque modèle (petite question texte).
-      if (url.searchParams.has('diagnostic') && env.GEMINI_API_KEY) {
+      // Le diagnostic lance de vrais appels à Gemini : réservé à l'administratrice (?diagnostic=<code admin>).
+      const diagnostic = url.searchParams.has('diagnostic') && !!env.ADMIN_CODE && (url.searchParams.get('diagnostic') === env.ADMIN_CODE || isAdmin(request, env))
+      if (url.searchParams.has('diagnostic') && !diagnostic) info.diagnostic = "Ajoutez le code administrateur : ?diagnostic=VOTRE_CODE"
+      if (diagnostic && env.GEMINI_API_KEY) {
         const specs = [...plan(env), ...DIAGNOSTIC_EXTRA.filter((d) => !plan(env).some((p) => p.model === d.model))]
         const [models, available] = await Promise.all([Promise.all(specs.map((spec) => ping(env.GEMINI_API_KEY, spec))), listFlashModels(env.GEMINI_API_KEY)])
         info.models = models
         info.available = available
       }
       // Compteurs de la base (aucune donnée personnelle) : aide à vérifier que missions et agents arrivent bien.
-      if (url.searchParams.has('diagnostic') && env.DB) {
+      if (diagnostic && env.DB) {
         try {
           await ensureSchema(env.DB)
           const count = async (sql) => (await env.DB.prepare(sql).first())?.n ?? 0
@@ -161,6 +177,7 @@ export default {
             missions: await count('SELECT COUNT(*) AS n FROM missions'),
             missionsEnAttente: await count("SELECT COUNT(*) AS n FROM missions WHERE status = 'payee'"),
             agents: await count('SELECT COUNT(*) AS n FROM agents'),
+            codesPersonnels: await count('SELECT COUNT(*) AS n FROM codes WHERE active = 1'),
             assureurs: await count('SELECT COUNT(*) AS n FROM partners'),
             signalements: await count('SELECT COUNT(*) AS n FROM tickets'),
             signalementsOuverts: await count("SELECT COUNT(*) AS n FROM tickets WHERE status != 'resolu'"),
@@ -188,6 +205,12 @@ export default {
       total += Math.floor((f.data.length * 3) / 4)
     }
     if (total > MAX_BYTES) return json({ error: 'Fichiers trop volumineux' }, 413)
+    // Limite d'utilisation (protège le quota Gemini de PHARMA CI) : par adresse IP et au total.
+    if (env.DB) {
+      await ensureSchema(env.DB)
+      if ((await hit(env.DB, `ia:${clientIp(request)}`, 3600_000)) > IA_PER_IP_HOUR) return json({ error: "Trop de lectures d'ordonnances depuis cet appareil. Réessayez dans une heure." }, 429)
+      if ((await hit(env.DB, 'ia:total', 86400_000)) > IA_PER_DAY) return json({ error: 'Le service de lecture est très demandé aujourd’hui. Réessayez demain ou saisissez les médicaments à la main.' }, 429)
+    }
 
     const result = await readWithGemini(env.GEMINI_API_KEY, plan(env), files)
     if (result.lines) return json({ lines: result.lines, model: result.model, attempts: result.attempts })
@@ -373,6 +396,8 @@ async function ensureSchema(db) {
   await db.prepare('CREATE TABLE IF NOT EXISTS partners (id TEXT PRIMARY KEY, data TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)').run()
   await db.prepare('CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, status TEXT NOT NULL, token TEXT NOT NULL, data TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)').run()
   await db.prepare('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)').run()
+  await db.prepare('CREATE TABLE IF NOT EXISTS codes (agent_id TEXT PRIMARY KEY, name TEXT NOT NULL, code_hash TEXT NOT NULL UNIQUE, active INTEGER NOT NULL, created_at INTEGER NOT NULL, revoked_at INTEGER)').run()
+  await db.prepare('CREATE TABLE IF NOT EXISTS throttle (key TEXT PRIMARY KEY, n INTEGER NOT NULL, reset_at INTEGER NOT NULL)').run()
   schemaReady = true
 }
 
@@ -389,36 +414,189 @@ function view(row, forPatient) {
   return m
 }
 
-/** Code agent valide : celui des agents (AGENT_CODE) ou celui de l'administratrice (ADMIN_CODE). */
-function hasAgentCode(request, env) {
-  const code = request.headers.get('X-Agent-Code') ?? ''
-  return !!code && (code === env.AGENT_CODE || code === env.ADMIN_CODE)
+/* ------------------------------------------------------------------------------------------------
+ * Accès des agents : chaque agent a son propre code, créé par l'administratrice (Admin → Agents).
+ *
+ *  GET    /me             qui est connecté avec ce code : { role: 'admin' | 'agent' | 'commun', agentId?, name? }
+ *  GET    /codes          liste des codes personnels (sans les codes eux-mêmes) — code ADMIN_CODE
+ *  POST   /codes          { name } crée un agent et son code personnel, montré une seule fois — code ADMIN_CODE
+ *  DELETE /codes/:agentId désactive le code d'un agent (il ne voit plus rien) — code ADMIN_CODE
+ *
+ * L'ancien code commun AGENT_CODE n'est accepté que tant qu'aucun code personnel n'existe (période de transition).
+ * ---------------------------------------------------------------------------------------------- */
+const TOO_MANY = 'Trop d’essais de code. Patientez 15 minutes avant de réessayer.'
+const FAIL_LIMIT = 10 // essais de code faux par adresse IP…
+const FAIL_WINDOW_MS = 15 * 60_000 // … sur 15 minutes
+const IA_PER_IP_HOUR = 30 // lectures d'ordonnances par adresse IP et par heure
+const IA_PER_DAY = 1500 // lectures d'ordonnances par jour, au total
+const MISSIONS_PER_IP_HOUR = 10 // nouvelles missions par adresse IP et par heure
+
+const clientIp = (request) => request.headers.get('CF-Connecting-IP') ?? 'inconnue'
+
+/** Compte un passage dans une fenêtre de temps ; renvoie le total de la fenêtre en cours. */
+async function hit(db, key, windowMs, add = 1) {
+  const now = Date.now()
+  const row = await db
+    .prepare('INSERT INTO throttle (key, n, reset_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET n = CASE WHEN reset_at <= ? THEN ? ELSE n + ? END, reset_at = CASE WHEN reset_at <= ? THEN ? ELSE reset_at END RETURNING n')
+    .bind(key, add, now + windowMs, now, add, add, now, now + windowMs)
+    .first()
+  return row?.n ?? 0
+}
+
+async function tooManyFailures(request, env) {
+  if (!env.DB) return false
+  await ensureSchema(env.DB)
+  const row = await env.DB.prepare('SELECT n, reset_at FROM throttle WHERE key = ?').bind(`echec:${clientIp(request)}`).first()
+  return !!row && row.reset_at > Date.now() && row.n >= FAIL_LIMIT
+}
+
+async function recordFailure(request, env) {
+  if (env.DB) await hit(env.DB, `echec:${clientIp(request)}`, FAIL_WINDOW_MS)
+}
+
+function isAdmin(request, env) {
+  return !!env.ADMIN_CODE && (request.headers.get('X-Admin-Code') ?? '') === env.ADMIN_CODE
+}
+
+async function sha256(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+/**
+ * Identité derrière le code agent (en-tête X-Agent-Code) :
+ *  { role: 'admin' } code de l'administratrice ; { role: 'agent', agentId, name } code personnel actif ;
+ *  { role: 'commun' } ancien code commun (seulement s'il n'existe encore aucun code personnel) ; null sinon.
+ */
+async function agentIdentity(request, env) {
+  const code = (request.headers.get('X-Agent-Code') ?? '').trim()
+  if (!code) return null
+  if (env.ADMIN_CODE && code === env.ADMIN_CODE) return { role: 'admin' }
+  if (!env.DB) return null
+  await ensureSchema(env.DB)
+  const row = await env.DB.prepare('SELECT agent_id, name FROM codes WHERE code_hash = ? AND active = 1').bind(await sha256(code)).first()
+  if (row) return { role: 'agent', agentId: row.agent_id, name: row.name }
+  if (env.AGENT_CODE && code === env.AGENT_CODE) {
+    const personal = await env.DB.prepare('SELECT COUNT(*) AS n FROM codes WHERE active = 1').first()
+    if (!personal?.n) return { role: 'commun' }
+  }
+  return null
+}
+
+/** Vérifie le code agent, avec limite d'essais. Renvoie { who } ou { response } (erreur à renvoyer). */
+async function requireAgent(request, env, json) {
+  if (await tooManyFailures(request, env)) return { response: json({ error: TOO_MANY }, 429) }
+  const who = await agentIdentity(request, env)
+  if (who) return { who }
+  if (request.headers.get('X-Agent-Code')) await recordFailure(request, env)
+  return { response: json({ error: 'Code agent incorrect ou désactivé. Demandez votre code personnel à l’administration PHARMA CI.' }, 401) }
+}
+
+async function handleMe(request, env, json) {
+  const r = await requireAgent(request, env, json)
+  return r.response ?? json(r.who)
+}
+
+function randomCode() {
+  // 10 caractères faciles à dicter (sans 0/O ni 1/I/L).
+  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+  return Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => alphabet[b % alphabet.length]).join('')
+}
+
+async function handleCodes(request, env, url, json) {
+  if (!env.DB) return json({ error: "La base de données n'est pas encore activée (liaison D1 « DB »)." }, 503)
+  if (!env.ADMIN_CODE) return json({ error: "Le code administrateur n'est pas encore configuré (secret ADMIN_CODE chez Cloudflare)." }, 503)
+  if (await tooManyFailures(request, env)) return json({ error: TOO_MANY }, 429)
+  if (!isAdmin(request, env)) {
+    await recordFailure(request, env)
+    return json({ error: 'Code administrateur incorrect' }, 401)
+  }
+  await ensureSchema(env.DB)
+  const id = decodeURIComponent(url.pathname.split('/')[2] ?? '')
+  if (request.method === 'GET' && !id) {
+    const { results } = await env.DB.prepare('SELECT agent_id, name, active, created_at, revoked_at FROM codes ORDER BY created_at DESC').all()
+    return json({
+      codes: results.map((r) => ({ agentId: r.agent_id, name: r.name, active: !!r.active, createdAt: new Date(r.created_at).toISOString(), revokedAt: r.revoked_at ? new Date(r.revoked_at).toISOString() : undefined })),
+      sharedCodeAccepted: !!env.AGENT_CODE && !results.some((r) => r.active),
+    })
+  }
+  if (request.method === 'POST' && !id) {
+    const name = text((await request.json().catch(() => null))?.name, 80)
+    if (name.length < 2) return json({ error: "Indiquez le nom de l'agent." }, 400)
+    const agentId = `ag-${randomCode().toLowerCase()}`
+    const code = randomCode()
+    const now = Date.now()
+    await env.DB.prepare('INSERT INTO codes (agent_id, name, code_hash, active, created_at) VALUES (?, ?, ?, 1, ?)').bind(agentId, name, await sha256(code), now).run()
+    return json({ agentId, name, code })
+  }
+  if (request.method === 'DELETE' && id) {
+    await env.DB.prepare('UPDATE codes SET active = 0, revoked_at = ? WHERE agent_id = ?').bind(Date.now(), id).run()
+    return json({ ok: true })
+  }
+  return json({ error: 'Méthode non autorisée' }, 405)
+}
+
+/* Champs d'une mission qui appartiennent au patient : un agent ne peut pas les modifier. */
+const PATIENT_FIELDS = ['prescriptionId', 'profileId', 'patientName', 'patientPhone', 'deliveryAddress', 'deliveryPosition', 'createdAt', 'estimate', 'paymentMethod', 'prescription', 'rating', 'priceDecision']
+
+/**
+ * Mission vue par un agent avec un code personnel qui ne l'a pas encore acceptée : sans nom, téléphone,
+ * adresse ni ordonnance du patient (position arrondie à environ 1 km pour juger de la distance).
+ */
+function redactForAgent(m) {
+  const { patientName: _n, patientPhone: _p, deliveryAddress: _a, prescription, ...rest } = m
+  const round = (v) => Math.round(v * 100) / 100
+  return {
+    ...rest,
+    patientName: 'Patient PHARMA CI',
+    deliveryAddress: 'Adresse visible après acceptation',
+    deliveryPosition: m.deliveryPosition ? { lat: round(m.deliveryPosition.lat), lng: round(m.deliveryPosition.lng) } : m.deliveryPosition,
+    prescription: prescription ? { id: prescription.id, lines: prescription.lines ?? [], previews: [], fileNames: [] } : undefined,
+    masked: true,
+  }
 }
 
 async function handleMissions(request, env, url, json) {
   if (!env.DB) return json({ error: "La base de données des missions n'est pas encore activée (liaison D1 « DB »)." }, 503)
   await ensureSchema(env.DB)
   const id = decodeURIComponent(url.pathname.split('/')[2] ?? '')
-  const isAgent = hasAgentCode(request, env)
   const token = request.headers.get('X-Mission-Token') ?? ''
+  const hasCode = !!request.headers.get('X-Agent-Code')
+  let who = null
+  if (hasCode) {
+    const r = await requireAgent(request, env, json)
+    if (r.response) return r.response
+    who = r.who
+  }
+  const personal = who?.role === 'agent'
+  /** Une mission est-elle visible de cet agent ? (code personnel : libre ou à lui ; admin et ancien code : toutes) */
+  const visible = (m, status) => !personal || m.agentId === who.agentId || (status === 'payee' && !m.agentId)
+  const agentView = (row) => {
+    const m = view(row, false)
+    return personal && m.agentId !== who.agentId ? redactForAgent(m) : m
+  }
 
   if (request.method === 'GET' && !id) {
-    if (!env.AGENT_CODE) return json({ error: "Le code des agents n'est pas encore configuré (secret AGENT_CODE)." }, 503)
-    if (!isAgent) return json({ error: 'Code agent incorrect' }, 401)
+    if (!who) return json({ error: 'Code agent incorrect' }, 401)
     const since = Date.now() - 7 * 24 * 3600 * 1000
     const { results } = await env.DB.prepare(
-      "SELECT rev, data FROM missions WHERE status NOT IN ('livree', 'annulee') OR updated_at > ? ORDER BY created_at DESC LIMIT 200",
+      "SELECT rev, status, data FROM missions WHERE status NOT IN ('livree', 'annulee') OR updated_at > ? ORDER BY created_at DESC LIMIT 200",
     ).bind(since).all()
-    return json({ missions: results.map((r) => view(r, false)) })
+    return json({ missions: results.filter((r) => visible(JSON.parse(r.data), r.status)).map(agentView) })
   }
 
   if (request.method === 'POST' && !id) {
+    // Garde-fou contre les fausses commandes en série : 10 nouvelles missions par heure et par adresse IP.
+    if ((await hit(env.DB, `mission:${clientIp(request)}`, 3600_000)) > MISSIONS_PER_IP_HOUR) {
+      return json({ error: 'Trop de commandes envoyées depuis cet appareil. Réessayez plus tard ou contactez le support.' }, 429)
+    }
     const body = await request.json().catch(() => null)
     const m = body?.mission
     if (!m || !/^MIS-[A-Z0-9]{4,12}$/.test(m.id ?? '') || typeof m.token !== 'string' || m.token.length < 16 || typeof m.otp !== 'string') {
       return json({ error: 'Mission invalide' }, 400)
     }
     if (m.status !== 'payee') return json({ error: 'Une nouvelle mission doit être au statut « payée »' }, 400)
+    delete m.agentId
     const data = JSON.stringify(stripSecrets(m))
     if (data.length > MAX_MISSION_BYTES) return json({ error: 'Mission trop volumineuse (photos)' }, 413)
     const now = Date.now()
@@ -432,18 +610,30 @@ async function handleMissions(request, env, url, json) {
   const row = await env.DB.prepare('SELECT rev, status, token, otp, data FROM missions WHERE id = ?').bind(id).first()
   if (!row) return json({ error: 'Mission introuvable' }, 404)
   const isPatient = token.length >= 16 && token === row.token
-  if (!isPatient && !isAgent) return json({ error: 'Accès refusé' }, 401)
+  const stored = JSON.parse(row.data)
+  if (!isPatient && (!who || !visible(stored, row.status))) return json({ error: 'Accès refusé' }, 401)
+  const reply = (r) => (isPatient ? view(r, true) : agentView(r))
 
-  if (request.method === 'GET') return json({ mission: view(row, isPatient) })
+  if (request.method === 'GET') return json({ mission: reply(row) })
 
   if (request.method === 'PUT') {
     const body = await request.json().catch(() => null)
-    const m = body?.mission
+    let m = body?.mission
     if (!m || m.id !== id) return json({ error: 'Mission invalide' }, 400)
-    if (body.baseRev !== row.rev) return json({ error: 'La mission a été modifiée entre-temps', mission: view(row, isPatient) }, 409)
-    // Seul le code donné par le patient permet à un agent de déclarer la mission livrée.
-    if (!isPatient && m.status === 'livree' && row.status !== 'livree' && String(body.otp ?? '').trim() !== row.otp) {
-      return json({ error: 'Code de livraison incorrect' }, 403)
+    if (body.baseRev !== row.rev) return json({ error: 'La mission a été modifiée entre-temps', mission: reply(row) }, 409)
+    if (!isPatient) {
+      // Un agent avec un code personnel ne peut prendre qu'une mission libre, pour lui-même, ou suivre les siennes.
+      if (personal && (m.agentId ?? stored.agentId) !== who.agentId) return json({ error: "Cette mission n'est pas la vôtre" }, 403)
+      if (stored.agentId && m.agentId !== stored.agentId && who.role !== 'admin') return json({ error: 'Mission déjà prise par un autre agent' }, 409)
+      // Les informations du patient restent celles qu'il a envoyées (l'agent ne peut pas les changer).
+      const kept = {}
+      for (const k of PATIENT_FIELDS) if (stored[k] !== undefined) kept[k] = stored[k]
+      const { masked: _m, ...rest } = m
+      m = { ...rest, ...kept }
+      // Seul le code donné par le patient permet à un agent de déclarer la mission livrée.
+      if (m.status === 'livree' && row.status !== 'livree' && String(body.otp ?? '').trim() !== row.otp) {
+        return json({ error: 'Code de livraison incorrect' }, 403)
+      }
     }
     const data = JSON.stringify(stripSecrets(m))
     if (data.length > MAX_MISSION_BYTES) return json({ error: 'Mission trop volumineuse (photos)' }, 413)
@@ -451,7 +641,7 @@ async function handleMissions(request, env, url, json) {
       .bind(m.status, data, Date.now(), id, row.rev).run()
     if (!res.meta?.changes) {
       const fresh = await env.DB.prepare('SELECT rev, status, token, otp, data FROM missions WHERE id = ?').bind(id).first()
-      return json({ error: 'La mission a été modifiée entre-temps', mission: view(fresh, isPatient) }, 409)
+      return json({ error: 'La mission a été modifiée entre-temps', mission: reply(fresh) }, 409)
     }
     return json({ rev: row.rev + 1 })
   }
@@ -459,28 +649,32 @@ async function handleMissions(request, env, url, json) {
 }
 
 /* ------------------------------------------------------------------------------------------------
- * Agents enregistrés (même base). Réservé aux détenteurs du code agent (agents et administration).
+ * Agents enregistrés (même base).
  *
- *  GET    /agents        liste des agents (profil, disponibilité, dernière connexion)
- *  PUT    /agents/:id    { agent } crée ou met à jour le profil d'un agent
- *  DELETE /agents/:id    retire un agent
+ *  GET    /agents        liste des agents (admin) ; un agent avec un code personnel ne reçoit que son profil
+ *  PUT    /agents/:id    { agent } crée ou met à jour un profil (un agent : seulement le sien)
+ *  DELETE /agents/:id    retire un agent (administratrice seulement ; son code personnel est aussi désactivé)
  * ---------------------------------------------------------------------------------------------- */
 const AGENT_FIELDS = ['name', 'phone', 'zone', 'vehicle', 'available', 'position', 'rating', 'completed', 'earnings', 'photo']
 
 async function handleAgents(request, env, url, json) {
   if (!env.DB) return json({ error: "La base de données n'est pas encore activée (liaison D1 « DB »)." }, 503)
-  if (!env.AGENT_CODE) return json({ error: "Le code des agents n'est pas encore configuré (secret AGENT_CODE)." }, 503)
-  if (!hasAgentCode(request, env)) return json({ error: 'Code agent incorrect' }, 401)
+  const r = await requireAgent(request, env, json)
+  if (r.response) return r.response
+  const who = r.who
   await ensureSchema(env.DB)
   const id = decodeURIComponent(url.pathname.split('/')[2] ?? '')
 
   if (request.method === 'GET' && !id) {
-    const { results } = await env.DB.prepare('SELECT data, updated_at FROM agents ORDER BY created_at').all()
-    return json({ agents: results.map((r) => ({ ...JSON.parse(r.data), lastSeen: new Date(r.updated_at).toISOString() })) })
+    const { results } = who.role === 'agent'
+      ? await env.DB.prepare('SELECT data, updated_at FROM agents WHERE id = ?').bind(who.agentId).all()
+      : await env.DB.prepare('SELECT data, updated_at FROM agents ORDER BY created_at').all()
+    return json({ agents: results.map((row) => ({ ...JSON.parse(row.data), lastSeen: new Date(row.updated_at).toISOString() })) })
   }
   if (!/^ag-[A-Za-z0-9]{4,40}$/.test(id)) return json({ error: 'Agent invalide' }, 400)
 
   if (request.method === 'PUT') {
+    if (who.role === 'agent' && id !== who.agentId) return json({ error: 'Vous ne pouvez modifier que votre propre profil' }, 403)
     const body = await request.json().catch(() => null)
     const a = body?.agent
     if (!a || a.id !== id || typeof a.name !== 'string' || !a.name.trim()) return json({ error: 'Agent invalide' }, 400)
@@ -494,7 +688,9 @@ async function handleAgents(request, env, url, json) {
     return json({ ok: true })
   }
   if (request.method === 'DELETE') {
+    if (who.role !== 'admin') return json({ error: "Seule l'administration peut retirer un agent" }, 403)
     await env.DB.prepare('DELETE FROM agents WHERE id = ?').bind(id).run()
+    await env.DB.prepare('UPDATE codes SET active = 0, revoked_at = ? WHERE agent_id = ? AND active = 1').bind(Date.now(), id).run()
     return json({ ok: true })
   }
   return json({ error: 'Méthode non autorisée' }, 405)
@@ -520,7 +716,11 @@ async function handlePartners(request, env, url, json) {
     return json({ partners: results.map((r) => ({ ...JSON.parse(r.data), updatedAt: new Date(r.updated_at).toISOString() })) })
   }
   if (!env.ADMIN_CODE) return json({ error: "Le code administrateur n'est pas encore configuré (secret ADMIN_CODE chez Cloudflare)." }, 503)
-  if ((request.headers.get('X-Admin-Code') ?? '') !== env.ADMIN_CODE) return json({ error: 'Code administrateur incorrect' }, 401)
+  if (await tooManyFailures(request, env)) return json({ error: TOO_MANY }, 429)
+  if (!isAdmin(request, env)) {
+    await recordFailure(request, env)
+    return json({ error: 'Code administrateur incorrect' }, 401)
+  }
   if (!/^ins-[A-Za-z0-9]{4,40}$/.test(id)) return json({ error: 'Assureur invalide' }, 400)
 
   if (request.method === 'PUT') {
@@ -556,10 +756,6 @@ const TICKET_STATUS = ['nouveau', 'en_cours', 'resolu']
 const TICKET_LIMITS = { name: 80, phone: 30, category: 40, subject: 120, message: 3000, missionId: 40, reply: 3000 }
 
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
-
-function isAdmin(request, env) {
-  return !!env.ADMIN_CODE && (request.headers.get('X-Admin-Code') ?? '') === env.ADMIN_CODE
-}
 
 /** Signalement tel que renvoyé ; la note interne de l'admin n'est montrée qu'à l'admin. */
 function ticketView(row, forAdmin = true) {

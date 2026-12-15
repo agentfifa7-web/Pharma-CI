@@ -20,10 +20,10 @@ export default function AccessCard({ code, error, admin }: { code: string; error
   return (
     <Card className="mb-4 border-accent-300">
       <p className="flex items-center gap-2 font-bold"><KeyRound size={18} className="text-accent-600" /> Code agent PHARMA CI</p>
-      <p className="mt-1 text-sm text-slate-600">{admin ? 'Saisissez le code agent (celui enregistré chez Cloudflare) pour voir ici les agents et les missions de tous les téléphones.' : 'Saisissez le code remis par PHARMA CI pour recevoir les missions des patients sur ce téléphone.'}</p>
+      <p className="mt-1 text-sm text-slate-600">{admin ? 'Saisissez votre code administrateur pour voir ici les agents et les missions de tous les téléphones.' : 'Saisissez votre code personnel remis par PHARMA CI pour recevoir les missions des patients sur ce téléphone. Ne le donnez à personne.'}</p>
       {error && <p className="mt-2 text-sm font-semibold text-red-600">{error}</p>}
       <div className="mt-3 flex gap-2">
-        <Input className="flex-1" type="password" autoComplete="off" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Code agent" />
+        <Input className="flex-1" type="password" autoComplete="off" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={admin ? 'Code administrateur' : 'Votre code personnel'} />
         <Button disabled={!draft.trim()} onClick={() => { setAgentCode(draft); setDraft(''); setEditing(false); void syncOnce() }}>Valider</Button>
       </div>
     </Card>

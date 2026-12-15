@@ -15,46 +15,72 @@
 </head>
 <body>
 <h1>Politique de confidentialité de PHARMA CI</h1>
-<p class="muted">Dernière mise à jour : 9 octobre 2026</p>
+<p class="muted">Dernière mise à jour : 15 décembre 2026</p>
 
-<p>PHARMA CI est une application d'information sur les pharmacies, les pharmacies de garde et les médicaments en Côte d'Ivoire.
-Cette page explique quelles données l'application utilise et ce qu'elle en fait.</p>
+<p>PHARMA CI est une application d'information sur les pharmacies, les pharmacies de garde et les médicaments en Côte d'Ivoire,
+qui propose aussi la lecture d'ordonnances et un service d'achat et de livraison de médicaments par des agents.
+Cette page explique quelles données l'application utilise, où elles vont et combien de temps elles sont gardées.</p>
 
-<h2>1. Pas de compte, pas de serveur PHARMA CI</h2>
-<p>L'application ne demande pas de créer un compte. Les informations que vous saisissez (profil, membres de la famille, ordonnances,
-traitements, historique) sont enregistrées <strong>uniquement sur votre téléphone</strong>, dans la mémoire de l'application.
-Elles ne sont pas envoyées à PHARMA CI. Vous pouvez les effacer à tout moment en supprimant les données de l'application
-ou en la désinstallant.</p>
+<h2>1. Ce qui reste sur votre téléphone</h2>
+<p>L'application ne demande pas de créer un compte. Votre profil, les membres de votre famille, vos ordonnances, vos traitements
+et votre historique sont enregistrés <strong>sur votre téléphone</strong>, dans la mémoire de l'application. Vous pouvez les effacer
+à tout moment en supprimant les données de l'application ou en la désinstallant.</p>
 
 <h2>2. Position (localisation)</h2>
-<p>Si vous l'autorisez, l'application utilise votre position pour afficher les pharmacies les plus proches. La position est
-utilisée sur votre téléphone et n'est pas enregistrée par PHARMA CI. Vous pouvez refuser : l'application fonctionne sans.</p>
+<p>Si vous l'autorisez, l'application utilise votre position pour afficher les pharmacies les plus proches. Cette position reste
+sur votre téléphone. Elle n'est envoyée que si vous commandez une livraison (voir point 4). Vous pouvez refuser : l'application
+fonctionne sans.</p>
 
-<h2>3. Appareil photo</h2>
-<p>L'appareil photo sert seulement à scanner une boîte de médicament ou une ordonnance, si vous le demandez. La lecture de
-l'image se fait sur votre téléphone ; les images ne sont pas envoyées à PHARMA CI.</p>
+<h2>3. Lecture des ordonnances par intelligence artificielle</h2>
+<p>Quand vous demandez la lecture d'une ordonnance, et seulement après votre accord, la photo est envoyée au service de
+PHARMA CI (hébergé chez <strong>Cloudflare</strong>), qui la transmet à l'intelligence artificielle <strong>Google Gemini</strong>
+pour lire les noms des médicaments. Le service de PHARMA CI ne garde pas la photo : il renvoie seulement la liste des médicaments lus.</p>
+<p>Google traite la photo selon ses propres conditions d'utilisation de Gemini. Selon l'offre utilisée, Google peut conserver
+les contenus reçus pendant une durée limitée et les utiliser pour améliorer ses services. N'envoyez pas de document qui ne soit
+pas une ordonnance. Vous pouvez aussi ne pas utiliser la lecture automatique et saisir vos médicaments à la main.</p>
+<p>Le scan d'une boîte de médicament (code-barres) se fait sur votre téléphone.</p>
 
-<h2>4. Services extérieurs</h2>
-<p>Pour fonctionner, l'application charge des contenus publics depuis d'autres services. Comme pour tout site web, ces
-services reçoivent l'adresse IP de votre téléphone :</p>
+<h2>4. Commandes et livraison</h2>
+<p>Quand vous lancez une mission d'achat et de livraison, les informations nécessaires sont enregistrées dans la base de
+PHARMA CI (Cloudflare D1) : votre nom, votre téléphone, l'adresse et la position de livraison, la liste des médicaments et la photo
+de l'ordonnance, ainsi que le suivi de la mission. Elles servent uniquement à réaliser la livraison.</p>
 <ul>
+  <li>Avant d'accepter la mission, un agent voit seulement le quartier approximatif, le budget et la liste des médicaments.</li>
+  <li>Votre nom, votre téléphone, votre adresse exacte et la photo de l'ordonnance ne sont montrés qu'à l'agent qui a accepté
+  votre mission, et à l'administration de PHARMA CI.</li>
+  <li>Le code de livraison n'est jamais montré à l'agent : vous le lui donnez à la remise des médicaments.</li>
+  <li>Les missions terminées ne sont plus proposées aux agents après 7 jours.</li>
+</ul>
+<p>Les agents ont chacun un code personnel, que l'administration peut désactiver à tout moment.</p>
+
+<h2>5. Support</h2>
+<p>Si vous contactez le support depuis l'application, votre nom, votre téléphone et votre message sont enregistrés dans la même
+base pour que l'administration puisse vous répondre.</p>
+
+<h2>6. Services extérieurs</h2>
+<p>Pour fonctionner, l'application charge des contenus depuis d'autres services. Comme pour tout site web, ces services reçoivent
+l'adresse IP de votre téléphone :</p>
+<ul>
+  <li>GitHub Pages (hébergement de l'application) ;</li>
+  <li>Cloudflare (service de lecture des ordonnances, commandes, support) ;</li>
+  <li>Google Gemini (lecture des ordonnances, voir point 3) ;</li>
   <li>OpenStreetMap (fonds de carte) ;</li>
   <li>Google Fonts (polices d'écriture) ;</li>
-  <li>jsDelivr (fichiers nécessaires à la lecture de texte sur les photos) ;</li>
-  <li>GitHub Pages (hébergement de l'application).</li>
+  <li>jsDelivr (fichiers nécessaires à la lecture de texte sur les photos).</li>
 </ul>
 <p>Les listes de pharmacies, de gardes et de médicaments proviennent de sources publiques. Ces informations sont indicatives :
 confirmez toujours auprès de la pharmacie.</p>
 
-<h2>5. Publicité et revente</h2>
+<h2>7. Publicité et revente</h2>
 <p>PHARMA CI n'affiche pas de publicité, n'utilise pas d'outil de suivi publicitaire et ne vend aucune donnée.</p>
 
-<h2>6. Vos droits</h2>
-<p>Conformément à la loi ivoirienne n° 2013-450 relative à la protection des données à caractère personnel, vous pouvez
-nous contacter pour toute question. Vous pouvez aussi saisir
-l'<a href="https://www.autoritedeprotection.ci">Autorité de protection (ARTCI)</a>.</p>
+<h2>8. Vos droits</h2>
+<p>Conformément à la loi ivoirienne n° 2013-450 relative à la protection des données à caractère personnel, vous pouvez demander
+l'accès à vos données, leur correction ou leur suppression en contactant PHARMA CI (point 9). Vous pouvez aussi saisir
+l'Autorité de protection, l'<a href="https://www.autoritedeprotection.ci" target="_blank" rel="noreferrer">ARTCI</a>.</p>
 
-<h2>7. Contact</h2>
-<p>Pour toute question sur cette politique : <strong>[adresse e-mail de contact à compléter]</strong></p>
+<h2>9. Contact</h2>
+<p>Pour toute question sur cette politique ou sur vos données : utilisez « Contacter le support » dans l'application
+(menu de l'application), ou écrivez à : [adresse e-mail de contact à compléter]</p>
 </body>
 </html>

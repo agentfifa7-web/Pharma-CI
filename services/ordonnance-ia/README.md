@@ -40,7 +40,7 @@ Après la publication, la page « Envoyer une ordonnance » lit les ordonnances 
 ## Mettre à jour le service
 Quand `worker.js` change dans ce dépôt, il faut recoller le code chez Cloudflare (la clé, elle, est conservée) :
 **Workers & Pages** → `ordonnance-ia` → **Edit code** → tout effacer → coller le nouveau `worker.js` → **Deploy**.
-L'adresse du service affiche alors le numéro de version (`"version":11`).
+L'adresse du service affiche alors le numéro de version (`"version":12`).
 
 ## Missions partagées entre patients et agents (base de données)
 Sans cette base, une mission n'existe que sur le téléphone du patient : l'agent ne la reçoit pas sur son propre
@@ -114,3 +114,23 @@ dans `https://www.pharma-ci.org/admin/support` (code administrateur requis), ré
 (nouveau, en cours, résolu) ; l'auteur voit la réponse dans « Mes signalements » sur son téléphone. Les coordonnées
 du service (téléphone, WhatsApp, e-mail, horaires) se règlent sur la même page Admin, sans toucher au code.
 La rubrique `base` du diagnostic compte les `signalements` et les `signalementsOuverts`.
+
+## Codes personnels des agents et protections (version 12)
+Avant la version 12, tous les agents partageaient le même code (`AGENT_CODE`) : chacun voyait le nom, le téléphone,
+l'adresse et l'ordonnance de tous les patients. Désormais :
+
+- **Un code par agent.** L'administratrice crée le code de chaque agent dans `https://www.pharma-ci.org/admin/agents`
+  (« Codes personnels des agents » → nom de l'agent → **Créer son code**). Le code s'affiche une seule fois : le noter
+  et le donner à l'agent, qui le saisit sur `https://www.pharma-ci.org/agent`. **Désactiver** coupe l'accès d'un seul agent.
+- **Transition.** L'ancien code commun `AGENT_CODE` fonctionne tant qu'aucun code personnel n'a été créé ; il est refusé
+  dès le premier code personnel. Créer les codes de tous les agents, les leur donner, puis ils remplacent l'ancien code.
+- **Données du patient masquées.** Une mission libre montre seulement le quartier approximatif, le budget et la liste
+  des médicaments. Le nom, le téléphone, l'adresse et la photo de l'ordonnance n'apparaissent qu'à l'agent qui l'a acceptée.
+  Un agent ne peut plus modifier le prix, l'adresse ou les informations du patient, ni le profil d'un autre agent.
+- **Limite d'essais.** Après 10 codes faux en 15 minutes depuis la même connexion, les essais sont bloqués 15 minutes.
+- **Limites d'usage.** 30 lectures d'ordonnances par heure et par connexion (1 500 par jour au total) ; 10 nouvelles
+  commandes par heure et par connexion.
+- **Diagnostic réservé.** `https://ordonnance-ia.agentfifa7.workers.dev/?diagnostic=VOTRE_CODE_ADMIN`
+  (sans le code, l'adresse affiche seulement la version).
+
+Tests (sur un ordinateur avec Node 22) : `node services/ordonnance-ia/worker.test.mjs`.

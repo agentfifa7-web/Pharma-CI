@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CalendarDays, Info, List, Map as MapIcon, ShoppingBag, Siren } from 'lucide-react'
 import { usePharmacies, type PharmacyView } from '../../lib/usePharmacies'
-import { gardePeriod, isOnGarde } from '../../lib/hours'
+import { gardePeriod, gardeStale, isOnGarde } from '../../lib/hours'
 import { PHARMACY_META } from '../../data/pharmacyMeta'
 import { dateFr } from '../../lib/format'
 import { formatDistance } from '../../lib/geo'
@@ -44,6 +44,7 @@ export default function Garde() {
   const [now] = useState(() => new Date())
   const weeks = useMemo(() => (PHARMACY_META.gardes ?? []).filter((w) => new Date(w.end) > now), [now])
   const future = useMemo(() => weeks.find((w) => w.start === week && new Date(w.start) > now), [weeks, week, now])
+  const stale = !future && gardeStale(now)
   const { start, end } = future ? { start: new Date(future.start), end: new Date(future.end) } : gardePeriod(now)
 
   const filtered = useMemo(
@@ -100,7 +101,7 @@ export default function Garde() {
       <PageHeader title="PHARMA GARDE" subtitle="Pharmacies de garde et ouvertes près de vous" icon={<Siren />} />
 
       <div className="mb-5 overflow-hidden rounded-3xl bg-gradient-to-br from-red-600 to-red-700 p-5 text-white shadow-lg shadow-red-600/20">
-        <p className="flex items-center gap-2 text-sm font-semibold text-white/80"><CalendarDays size={16} />{future ? 'Tour de garde à venir' : 'Tour de garde en cours'}</p>
+        <p className="flex items-center gap-2 text-sm font-semibold text-white/80"><CalendarDays size={16} />{future ? 'Tour de garde à venir' : stale ? 'Dernière liste publiée' : 'Tour de garde en cours'}</p>
         <p className="mt-1 text-lg font-extrabold sm:text-2xl">
           Du samedi {dateFr(start.toISOString(), { day: 'numeric', month: 'long' })} au samedi {dateFr(end.toISOString(), { day: 'numeric', month: 'long', year: 'numeric' })}
         </p>
@@ -136,6 +137,13 @@ export default function Garde() {
           ))}
         </div>
       </div>
+
+      {stale && (
+        <Notice tone="orange" icon={<Info size={18} />} className="mb-4">
+          <strong>Nouvelle liste de garde en cours de mise à jour.</strong> Le tour de garde a changé samedi à 8 h et la nouvelle liste
+          n'est pas encore arrivée. Voici la liste de la semaine passée : <strong>appelez la pharmacie avant de vous déplacer</strong>.
+        </Notice>
+      )}
 
       {!future && (
         <div className="mb-5 grid grid-cols-3 gap-2">
