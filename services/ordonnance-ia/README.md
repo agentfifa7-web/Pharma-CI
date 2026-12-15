@@ -40,7 +40,7 @@ Après la publication, la page « Envoyer une ordonnance » lit les ordonnances 
 ## Mettre à jour le service
 Quand `worker.js` change dans ce dépôt, il faut recoller le code chez Cloudflare (la clé, elle, est conservée) :
 **Workers & Pages** → `ordonnance-ia` → **Edit code** → tout effacer → coller le nouveau `worker.js` → **Deploy**.
-L'adresse du service affiche alors le numéro de version (`"version":13`).
+L'adresse du service affiche alors le numéro de version (`"version":14`).
 
 ## Missions partagées entre patients et agents (base de données)
 Sans cette base, une mission n'existe que sur le téléphone du patient : l'agent ne la reçoit pas sur son propre
@@ -148,3 +148,21 @@ Un médicament sorti de la pharmacie ne peut pas être rendu : le client paie **
 
 Seule l'administratrice (code ADMIN_CODE) peut passer une mission de « en attente de paiement » à « payée » : ni le
 client ni un agent ne le peuvent. Le diagnostic compte les `paiementsAVerifier`.
+
+## Comptes de connexion (version 14)
+Patients, agents et administration se connectent avec **leur numéro de téléphone ivoirien et leur mot de passe**
+(tables `users` et `sessions` de la base D1, créées toutes seules ; mots de passe protégés par PBKDF2, jamais stockés en clair).
+
+- **Patient** : bouton **Se connecter** en haut du site → **Créer un compte** (nom, numéro, mot de passe). Ses commandes
+  sont rattachées à son compte et réapparaissent s'il se connecte sur un autre téléphone.
+- **Administratrice** : `https://www.pharma-ci.org/admin` → onglet **Créer le compte admin** : code administrateur
+  (ADMIN_CODE) + numéro + mot de passe. Ensuite : connexion avec le numéro et le mot de passe. Le même onglet permet de
+  choisir un nouveau mot de passe en cas d'oubli (il faut le code administrateur).
+- **Agent** : l'administratrice crée son **code d'activation** dans Admin → Agents. L'agent ouvre
+  `https://www.pharma-ci.org/agent` → **Première connexion** : code + numéro + mot de passe. Le code ne sert qu'une fois ;
+  ensuite l'agent se connecte avec son numéro et son mot de passe. Désactiver l'agent (Admin → Agents) coupe son accès.
+- **Mot de passe oublié** (patient ou agent) : Admin → **Comptes** → **Mot de passe provisoire**, à donner à la personne
+  par téléphone ; elle le change ensuite dans son profil. Admin → Comptes permet aussi de désactiver un compte.
+
+Pas de SMS de vérification (service payant) : le numéro n'est pas vérifié à l'inscription.
+Limites : 5 comptes créés par heure et par connexion ; 10 mots de passe ou codes faux en 15 minutes bloquent 15 minutes.

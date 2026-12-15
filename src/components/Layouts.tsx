@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   AlertTriangle, BarChart3, Bell, Bike, BookOpen, Bot, Building2, Camera, ChevronDown, ClipboardList, Download, FileText, Headset, Home, LayoutDashboard,
-  Lock, LogOut, Map, MapPin, Menu, MessageCircle, Newspaper, Pill, ScanLine, Shield, ShieldAlert, Siren, Stethoscope, Truck, User, Users, Wallet, X,
+  Lock, LogIn, LogOut, Map, UserCog, MapPin, Menu, MessageCircle, Newspaper, Pill, ScanLine, Shield, ShieldAlert, Siren, Stethoscope, Truck, User, Users, Wallet, X,
 } from 'lucide-react'
 import { useActiveProfile, useStore } from '../store/useStore'
 import { DemoBanner, cx } from './ui'
@@ -123,6 +123,17 @@ function ProfileSwitcher() {
   )
 }
 
+/** « Se connecter » tant qu'aucun compte n'est connecté sur ce téléphone. */
+function AccountButton() {
+  const account = useStore((s) => s.account)
+  if (account) return null
+  return (
+    <Link to="/connexion" aria-label="Se connecter" className="flex items-center gap-1.5 rounded-full bg-brand-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-600">
+      <LogIn size={14} /><span className="hidden sm:inline">Se connecter</span>
+    </Link>
+  )
+}
+
 function AppSwitcher() {
   const { pathname } = useLocation()
   const isAdmin = useStore((s) => !!s.adminCode)
@@ -173,6 +184,7 @@ export function PatientLayout() {
             <Bell size={20} />
             {unread > 0 && <span className="absolute top-1 right-1 grid h-4 min-w-4 place-items-center rounded-full bg-accent-500 px-1 text-[10px] font-bold text-white">{unread}</span>}
           </Link>
+          <AccountButton />
           <ProfileSwitcher />
         </div>
       </header>
@@ -245,7 +257,15 @@ export function PatientLayout() {
 function ConsoleLayout({ suffix, nav, dark, admin }: { suffix: string; nav: NavItem[]; dark?: boolean; admin?: boolean }) {
   const adminCode = useStore((s) => s.adminCode)
   const setAdminCode = useStore((s) => s.setAdminCode)
+  const account = useStore((s) => s.account)
+  const signOut = useStore((s) => s.signOut)
   const locked = admin && !adminCode
+  // Déconnexion : le compte connecté (agent ou administration), ou l'ancien code administrateur.
+  const showLogout = admin ? !!adminCode : !!account && account.user.role !== 'patient'
+  const logout = () => {
+    if (account && (!admin || adminCode === account.token)) void signOut()
+    else setAdminCode('')
+  }
   return (
     <div className="min-h-dvh">
       <Simulation />
@@ -256,8 +276,8 @@ function ConsoleLayout({ suffix, nav, dark, admin }: { suffix: string; nav: NavI
           <div className="flex-1" />
           <div className={dark ? 'text-ink' : ''}><AppSwitcher /></div>
           <Link to="/" className={cx('rounded-full px-3 py-1.5 text-xs font-semibold lg:hidden', dark ? 'bg-white/10' : 'bg-slate-100')}>Patient</Link>
-          {admin && adminCode && (
-            <button onClick={() => setAdminCode('')} title="Fermer l'espace Admin sur cet appareil" aria-label="Fermer l'espace Admin" className={cx('rounded-full p-2', dark ? 'hover:bg-white/10' : 'hover:bg-slate-100')}><LogOut size={16} /></button>
+          {showLogout && (
+            <button onClick={logout} title="Se déconnecter de cet appareil" aria-label="Se déconnecter" className={cx('rounded-full p-2', dark ? 'hover:bg-white/10' : 'hover:bg-slate-100')}><LogOut size={16} /></button>
           )}
         </div>
         {!locked && <nav className="scrollbar-none mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 pb-2">
@@ -308,6 +328,7 @@ export function AdminLayout() {
         { to: '/admin/paiements', label: 'Paiements Wave', icon: <Wallet size={16} /> },
         { to: '/admin/ordonnances', label: 'Ordonnances', icon: <FileText size={16} /> },
         { to: '/admin/agents', label: 'Agents', icon: <Bike size={16} /> },
+        { to: '/admin/comptes', label: 'Comptes', icon: <UserCog size={16} /> },
         { to: '/admin/pharmacies', label: 'Pharmacies', icon: <MapPin size={16} /> },
         { to: '/admin/assurances', label: 'Assurances', icon: <Shield size={16} /> },
         { to: '/admin/support', label: 'Support', icon: <Headset size={16} /> },

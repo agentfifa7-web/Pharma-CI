@@ -51,9 +51,12 @@ const payload = (m: Mission) => {
   return rest
 }
 
-export async function createMission(m: Mission): Promise<PushResult> {
+/** Nouvelle mission ; avec la session d'un compte patient, elle est rattachée à ce compte (« Mes commandes » sur tout téléphone). */
+export async function createMission(m: Mission, accountToken?: string): Promise<PushResult> {
   try {
-    const { status, body } = await call('/missions', { method: 'POST', headers: headers({}), body: JSON.stringify({ mission: payload(m) }) })
+    const h = headers({})
+    if (accountToken) h.Authorization = `Bearer ${accountToken}`
+    const { status, body } = await call('/missions', { method: 'POST', headers: h, body: JSON.stringify({ mission: payload(m) }) })
     return status === 200 ? { ok: true, rev: Number(body.rev) } : failure(status, body)
   } catch {
     return { ok: false, status: 0, error: 'Pas de connexion' }

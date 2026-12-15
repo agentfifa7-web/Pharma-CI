@@ -1,14 +1,17 @@
 import { useStore } from '../store/useStore'
 import { fetchIdentity, fetchMission, listAgents, listMissions } from './sync'
 import { isMissionActive } from '../data/statusUi'
+import { fetchMe, myMissions } from './auth'
 
 export const SYNC_EVERY_MS = 8_000
 /** Le profil de l'agent est renvoyé au moins toutes les 2 minutes : l'administration voit qui est connecté. */
 const AGENT_HEARTBEAT_MS = 120_000
 let checkedCode = ''
+let checkedAccount = ''
 
 /** Synchronisation avec la base partagée : missions du patient, missions et agents (code agent), envois en attente. */
 export async function syncOnce() {
+  await checkAccount()
   const s = useStore.getState()
   for (const m of s.missions) if (m.remote && m.syncPending) void s.syncMission(m.id)
   for (const m of s.missions) {
@@ -38,5 +41,28 @@ export async function syncOnce() {
     const own = useStore.getState().agents.find((a) => a.id === st.currentAgentId)
     const remoteOwn = agents.agents.find((a) => a.id === st.currentAgentId)
     if (own && (!remoteOwn?.lastSeen || Date.now() - new Date(remoteOwn.lastSeen).getTime() > AGENT_HEARTBEAT_MS)) void st.pushAgent(own.id)
+  }
+}
+
+/**
+ * Compte connecté : vérifié une fois par ouverture de l'application (session expirée, compte désactivé →
+ * déconnexion de ce téléphone) ; un patient retrouve ses commandes passées depuis un autre téléphone.
+ */
+async function checkAccount() {
+  const account = useStore.getState().account
+  if (!account || checkedAccount === account.token) return
+  const me = await fetchMe(account.token)
+  if (!me.ok) {
+    if (me.status === 401 || me.status === 403) {
+      await useStore.getState().signOut()
+      useStore.getState().notify({ title: 'Reconnectez-vous', body: 'Votre session PHARMA CI a expiré sur ce téléphone. Connectez-vous à nouveau avec votre numéro et votre mot de passe.', link: '/connexion', tone: 'warning' })
+    }
+    return
+  }
+  checkedAccount = account.token
+  useStore.getState().setAccountUser(me.user)
+  if (me.user.role === 'patient') {
+    const res = await myMissions(account.token)
+    if (res.ok) useStore.getState().importOwnMissions(res.missions)
   }
 }

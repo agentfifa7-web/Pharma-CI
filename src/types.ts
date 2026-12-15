@@ -179,6 +179,8 @@ export type Mission = {
   payment?: MissionPayment
   /** Mission pas encore acceptée vue par un agent : nom, téléphone, adresse et photos du patient masqués. */
   masked?: boolean
+  /** Compte patient qui a passé la commande (rempli par le service). */
+  ownerId?: string
 }
 
 export type MissionPayment = { method?: string; amount: number; reference?: string; declaredAt?: string; confirmedAt?: string; refusedNote?: string }

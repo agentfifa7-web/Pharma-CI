@@ -80,5 +80,63 @@ for (let i = 0; i < 10; i++) await call('POST', '/missions', { body: { mission: 
 r = await call('POST', '/missions', { body: { mission: { ...mission, id: 'MIS-ZZZZZZ' } } }); assert.equal(r.status, 429)
 // Diagnostic protégé
 r = await call('GET', '/?diagnostic'); assert.equal(r.body.base, undefined); assert.ok(r.body.diagnostic)
-r = await call('GET', '/?diagnostic=admin-secret'); assert.equal(typeof r.body.base, 'object'); assert.equal(r.body.version, 13)
-console.log('TOUS LES TESTS OK', r.body.base)
+r = await call('GET', '/?diagnostic=admin-secret'); assert.equal(typeof r.body.base, 'object'); assert.equal(r.body.version, 14)
+
+// ---- Comptes de connexion ----
+ip = '4.4.4.4'
+// Patient : inscription, connexion, session
+r = await call('POST', '/auth/register', { body: { name: 'Awa Koné', phone: '+225 07 08 09 10 11', password: '123' } }); assert.equal(r.status, 400, 'mot de passe trop court')
+r = await call('POST', '/auth/register', { body: { name: 'Awa Koné', phone: '0608091011', password: 'secret1' } }); assert.equal(r.status, 400, 'numéro invalide')
+r = await call('POST', '/auth/register', { body: { name: 'Awa Koné', phone: '+225 07 08 09 10 11', password: 'secret1' } }); assert.equal(r.status, 200, JSON.stringify(r.body))
+assert.equal(r.body.user.phone, '0708091011'); assert.equal(r.body.user.role, 'patient'); assert.ok(r.body.token.startsWith('pcs_'))
+const patientTok = r.body.token
+r = await call('POST', '/auth/register', { body: { name: 'Autre', phone: '07 08 09 10 11', password: 'secret2' } }); assert.equal(r.status, 409, 'numéro déjà pris')
+r = await call('POST', '/auth/login', { body: { phone: '07 08 09 10 11', password: 'mauvais' } }); assert.equal(r.status, 401)
+r = await call('POST', '/auth/login', { body: { phone: '0708091011', password: 'secret1' } }); assert.equal(r.status, 200); const patientTok2 = r.body.token
+r = await call('GET', '/auth/me', { h: { Authorization: 'Bearer ' + patientTok } }); assert.equal(r.body.user.name, 'Awa Koné')
+r = await call('PUT', '/auth/me', { body: { name: 'Awa K.', profile: { address: 'Yopougon', commune: 'Yopougon' } }, h: { Authorization: 'Bearer ' + patientTok } }); assert.equal(r.body.user.profile.address, 'Yopougon')
+// Un patient n'est ni agent ni admin
+r = await call('GET', '/missions', { h: { 'X-Agent-Code': patientTok } }); assert.equal(r.status, 401)
+r = await call('GET', '/admin-check', { h: { 'X-Admin-Code': patientTok } }); assert.equal(r.status, 401)
+// Commande liée au compte, retrouvée sur un autre téléphone
+ip = '4.4.4.5'
+r = await call('POST', '/missions', { body: { mission: { ...mission, id: 'MIS-ACCT01', ownerId: 'us-pirate' } }, h: { Authorization: 'Bearer ' + patientTok } }); assert.equal(r.status, 200)
+r = await call('POST', '/missions', { body: { mission: { ...mission, id: 'MIS-ANON01' } } }); assert.equal(r.status, 200)
+r = await call('GET', '/auth/missions', { h: { Authorization: 'Bearer ' + patientTok2 } }); assert.deepEqual(r.body.missions.map((x) => x.id), ['MIS-ACCT01']); assert.equal(r.body.missions[0].token, 'x'.repeat(20))
+// Changement de mot de passe : les autres appareils sont déconnectés
+r = await call('PUT', '/auth/password', { body: { current: 'secret1', password: 'nouveau1' }, h: { Authorization: 'Bearer ' + patientTok } }); assert.equal(r.status, 200)
+r = await call('GET', '/auth/me', { h: { Authorization: 'Bearer ' + patientTok2 } }); assert.equal(r.status, 401)
+r = await call('POST', '/auth/logout', { h: { Authorization: 'Bearer ' + patientTok } }); assert.equal(r.status, 200)
+r = await call('GET', '/auth/me', { h: { Authorization: 'Bearer ' + patientTok } }); assert.equal(r.status, 401)
+// Administratrice : compte créé avec ADMIN_CODE, puis connexion par téléphone
+ip = '4.4.4.6'
+r = await call('POST', '/auth/activate', { body: { kind: 'admin', code: 'faux', name: 'Assa', phone: '0505050505', password: 'adminpass' } }); assert.equal(r.status, 401)
+r = await call('POST', '/auth/activate', { body: { kind: 'admin', code: 'admin-secret', name: 'Assa', phone: '0505050505', password: 'adminpass' } }); assert.equal(r.status, 200); assert.equal(r.body.user.role, 'admin')
+r = await call('POST', '/auth/login', { body: { phone: '0505050505', password: 'adminpass' } }); const adminTok = r.body.token
+r = await call('GET', '/admin-check', { h: { 'X-Admin-Code': adminTok } }); assert.equal(r.status, 200)
+r = await call('GET', '/me', { h: { 'X-Agent-Code': adminTok } }); assert.equal(r.body.role, 'admin')
+// Agent : code d'activation (une seule fois), puis connexion par téléphone
+const c = (await call('POST', '/codes', { body: { name: 'Moussa' }, h: { 'X-Admin-Code': adminTok } })).body; assert.ok(c.code)
+r = await call('POST', '/auth/activate', { body: { kind: 'agent', code: c.code, name: 'Moussa Traoré', phone: '0101010101', password: 'agentpass' } }); assert.equal(r.status, 200); assert.equal(r.body.user.agentId, c.agentId)
+r = await call('POST', '/auth/activate', { body: { kind: 'agent', code: c.code, name: 'Pirate', phone: '0101010102', password: 'agentpass' } }); assert.equal(r.status, 401, 'code déjà utilisé')
+r = await call('GET', '/me', { h: { 'X-Agent-Code': c.code } }); assert.equal(r.status, 401, 'le code brut ne marche plus')
+r = await call('POST', '/auth/login', { body: { phone: '0101010101', password: 'agentpass' } }); const agentTok = r.body.token
+r = await call('GET', '/me', { h: { 'X-Agent-Code': agentTok } }); assert.deepEqual(r.body, { role: 'agent', agentId: c.agentId, name: 'Moussa Traoré' })
+r = await call('GET', '/missions', { h: { 'X-Agent-Code': agentTok } }); assert.equal(r.status, 200)
+r = await call('GET', '/admin-check', { h: { 'X-Admin-Code': agentTok } }); assert.equal(r.status, 401)
+// Admin : liste des comptes, mot de passe provisoire, retrait de l'agent
+r = await call('GET', '/users', { h: { 'X-Admin-Code': agentTok } }); assert.equal(r.status, 401)
+r = await call('GET', '/users', { h: { 'X-Admin-Code': adminTok } }); assert.equal(r.body.users.length, 3); assert.equal(r.body.users[0].pass, undefined)
+const awa = r.body.users.find((u) => u.phone === '0708091011')
+r = await call('PUT', '/users/' + awa.id, { body: { resetPassword: true }, h: { 'X-Admin-Code': adminTok } }); const tmp = r.body.temporaryPassword; assert.equal(tmp.length, 8)
+r = await call('POST', '/auth/login', { body: { phone: '0708091011', password: tmp } }); assert.equal(r.status, 200)
+r = await call('PUT', '/users/' + awa.id, { body: { active: false }, h: { 'X-Admin-Code': adminTok } }); assert.equal(r.body.user.active, false)
+r = await call('POST', '/auth/login', { body: { phone: '0708091011', password: tmp } }); assert.equal(r.status, 403)
+r = await call('DELETE', '/codes/' + c.agentId, { h: { 'X-Admin-Code': adminTok } }); assert.equal(r.status, 200)
+r = await call('GET', '/missions', { h: { 'X-Agent-Code': agentTok } }); assert.equal(r.status, 401, 'agent retiré : session refusée')
+r = await call('POST', '/auth/login', { body: { phone: '0101010101', password: 'agentpass' } }); assert.equal(r.status, 403)
+// Trop d'essais de mot de passe
+ip = '4.4.4.7'
+for (let i = 0; i < 10; i++) await call('POST', '/auth/login', { body: { phone: '0505050505', password: 'x' + i } })
+r = await call('POST', '/auth/login', { body: { phone: '0505050505', password: 'adminpass' } }); assert.equal(r.status, 429)
+console.log('TOUS LES TESTS OK', r.body)
