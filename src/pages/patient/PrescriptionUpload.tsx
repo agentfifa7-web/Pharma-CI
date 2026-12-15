@@ -35,6 +35,8 @@ export default function PrescriptionUpload() {
   const [ocrText, setOcrText] = useState('')
   const [ocrNote, setOcrNote] = useState('')
   const [engine, setEngine] = useState<'ia' | 'ocr'>('ocr')
+  // Accord du patient avant l'envoi de l'ordonnance (donnée de santé) au service de lecture par IA.
+  const [consent, setConsent] = useState(false)
 
   /** Autocomplétion : nom commercial → produit de la base PHARMA MED. */
   const byBrand = useMemo(() => {
@@ -236,7 +238,17 @@ export default function PrescriptionUpload() {
                   </div>
                 ))}
               </div>
-              <Button size="lg" className="mt-4 w-full" onClick={analyze}>
+              {aiReadingEnabled() && (
+                <label className="mt-4 flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">
+                  <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+                  <span>
+                    J'accepte que la photo de mon ordonnance soit envoyée au service de lecture de PHARMA CI, qui utilise l'intelligence
+                    artificielle de Google (Gemini) pour lire les médicaments. Le service de PHARMA CI ne garde pas la photo ; Google la traite selon ses propres conditions.{' '}
+                    <a href="/confidentialite.html" target="_blank" rel="noreferrer" className="font-semibold underline">En savoir plus</a>
+                  </span>
+                </label>
+              )}
+              <Button size="lg" className="mt-4 w-full" onClick={analyze} disabled={aiReadingEnabled() && !consent}>
                 <ScanLine size={18} /> Analyser mon ordonnance
               </Button>
             </Card>
