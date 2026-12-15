@@ -1,4 +1,4 @@
-import type { Agent, AgentAccessCode, InsurerPartner, Mission, SupportContact, SupportTicket, TicketStatus } from '../types'
+import type { Agent, AgentAccessCode, PaymentSettings, InsurerPartner, Mission, SupportContact, SupportTicket, TicketStatus } from '../types'
 import { SERVICE_URL } from '../data/extraction'
 
 /**
@@ -286,6 +286,48 @@ export async function updateTicket(
     const { status, body } = await call(`/tickets/${encodeURIComponent(id)}`, init)
     if (status === 200 && body.ok === true) return { ok: true, ticket: body.ticket as SupportTicket | undefined }
     return { ok: false, error: status === 200 ? outdated : errorOf(status, body) }
+  } catch {
+    return { ok: false, error: 'Pas de connexion' }
+  }
+}
+
+/* Paiement Wave avant l'achat (service v13). */
+
+export async function getPaymentSettings(): Promise<PaymentSettings | undefined> {
+  if (!SERVICE_URL) return undefined
+  try {
+    const { status, body } = await call('/payment', {})
+    return status === 200 ? ((body.payment as PaymentSettings) ?? {}) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export async function savePaymentSettings(adminCode: string, payment: PaymentSettings): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const { status, body } = await call('/payment', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Admin-Code': adminCode }, body: JSON.stringify({ payment }) })
+    return status === 200 ? { ok: true } : { ok: false, error: typeof body.error === 'string' ? body.error : `Erreur ${status}` }
+  } catch {
+    return { ok: false, error: 'Pas de connexion' }
+  }
+}
+
+export async function listPendingPayments(adminCode: string): Promise<{ missions: Mission[] } | { error: string }> {
+  try {
+    const { status, body } = await call('/payments-pending', { headers: { 'X-Admin-Code': adminCode } })
+    if (status === 200 && Array.isArray(body.missions)) return { missions: body.missions as Mission[] }
+    return { error: typeof body.error === 'string' ? body.error : status === 404 || status === 405 ? 'Mettez à jour le service Cloudflare (version 13) pour gérer les paiements.' : `Erreur ${status}` }
+  } catch {
+    return { error: 'Pas de connexion' }
+  }
+}
+
+export async function decidePayment(adminCode: string, missionId: string, decision: 'recu' | 'introuvable', note?: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const { status, body } = await call(`/missions/${encodeURIComponent(missionId)}/paiement`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Admin-Code': adminCode }, body: JSON.stringify({ decision, note }),
+    })
+    return status === 200 ? { ok: true } : { ok: false, error: typeof body.error === 'string' ? body.error : `Erreur ${status}` }
   } catch {
     return { ok: false, error: 'Pas de connexion' }
   }

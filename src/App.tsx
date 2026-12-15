@@ -44,6 +44,7 @@ const AgentEarnings = lazy(() => import('./pages/agent/AgentEarnings'))
 
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'))
 const AdminMissions = lazy(() => import('./pages/admin/AdminMissions'))
+const AdminPayments = lazy(() => import('./pages/admin/AdminPayments'))
 const AdminPrescriptions = lazy(() => import('./pages/admin/AdminPrescriptions'))
 const AdminAgents = lazy(() => import('./pages/admin/AdminAgents'))
 const AdminPharmacies = lazy(() => import('./pages/admin/AdminPharmacies'))
@@ -105,6 +106,7 @@ export default function App() {
         <Route path="admin" element={<AdminLayout />}>
           <Route index element={<AdminDashboard />} />
           <Route path="missions" element={<AdminMissions />} />
+          <Route path="paiements" element={<AdminPayments />} />
           <Route path="ordonnances" element={<AdminPrescriptions />} />
           <Route path="agents" element={<AdminAgents />} />
           <Route path="pharmacies" element={<AdminPharmacies />} />

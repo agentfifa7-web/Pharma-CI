@@ -118,6 +118,7 @@ export type Prescription = {
 }
 
 export type MissionStatus =
+  | 'attente_paiement' // Mission enregistrée, en attente du paiement Wave (vérifié par PHARMA CI)
   | 'payee' // Mission lancée, recherche d'agent
   | 'agent_affecte'
   | 'en_pharmacie'
@@ -174,9 +175,16 @@ export type Mission = {
   agentPhone?: string
   /** Copie de l'ordonnance utile à l'agent (lignes et photos). */
   prescription?: Pick<Prescription, 'id' | 'lines' | 'previews' | 'fileNames'>
+  /** Paiement Wave avant l'achat : montant, référence donnée par le patient, confirmation de PHARMA CI. */
+  payment?: MissionPayment
   /** Mission pas encore acceptée vue par un agent : nom, téléphone, adresse et photos du patient masqués. */
   masked?: boolean
 }
+
+export type MissionPayment = { method?: string; amount: number; reference?: string; declaredAt?: string; confirmedAt?: string; refusedNote?: string }
+
+/** Coordonnées Wave du marchand PHARMA CI (réglées par l'administratrice). */
+export type PaymentSettings = { waveQr?: string; waveLink?: string; waveName?: string; waveNumber?: string; note?: string }
 
 /** Code personnel d'un agent (liste de l'administration ; le code lui-même n'est montré qu'à sa création). */
 export type AgentAccessCode = { agentId: string; name: string; active: boolean; createdAt: string; revokedAt?: string }

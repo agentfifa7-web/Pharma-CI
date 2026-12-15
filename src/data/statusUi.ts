@@ -28,6 +28,7 @@ export const PRESCRIPTION_HELP: Record<PrescriptionStatus, string> = {
 }
 
 export const MISSION_TONE: Record<MissionStatus, UiTone> = {
+  attente_paiement: 'orange',
   payee: 'blue',
   agent_affecte: 'violet',
   en_pharmacie: 'violet',
@@ -39,6 +40,7 @@ export const MISSION_TONE: Record<MissionStatus, UiTone> = {
 }
 
 export const MISSION_STEPS: { key: MissionStatus; label: string; emoji: string }[] = [
+  { key: 'attente_paiement', label: 'Paiement', emoji: '💳' },
   { key: 'payee', label: 'Mission lancée', emoji: '🚀' },
   { key: 'agent_affecte', label: 'Agent affecté', emoji: '🧑🏾‍💼' },
   { key: 'en_pharmacie', label: 'En pharmacie', emoji: '💊' },
@@ -49,7 +51,7 @@ export const MISSION_STEPS: { key: MissionStatus; label: string; emoji: string }
 
 /** Position dans le parcours (l'écart de prix se situe pendant le passage en pharmacie). */
 export function missionStepIndex(status: MissionStatus) {
-  if (status === 'ecart_prix') return 2
+  if (status === 'ecart_prix') return MISSION_STEPS.findIndex((s) => s.key === 'en_pharmacie')
   if (status === 'annulee') return -1
   return MISSION_STEPS.findIndex((s) => s.key === status)
 }

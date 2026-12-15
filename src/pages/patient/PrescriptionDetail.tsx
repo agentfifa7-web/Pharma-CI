@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  Check, ChevronRight, CreditCard, FileText, History, Loader2, Lock, MapPin, Pill, Receipt, RefreshCw, Rocket, ShieldCheck, Trash2, Truck,
+  Check, ChevronRight, FileText, History, Lock, MapPin, Pill, Receipt, RefreshCw, Rocket, ShieldCheck, Trash2, Truck,
 } from 'lucide-react'
 import { MISSION_LABEL, PRESCRIPTION_LABEL, useStore } from '../../store/useStore'
 import { Badge, Button, ButtonLink, Card, EmptyState, Input, Modal, Notice, PageHeader, PriceLevelBadge, Section, cx } from '../../components/ui'
@@ -11,7 +11,7 @@ import { dateTimeFr, fcfa } from '../../lib/format'
 import { medById } from '../../data/medications'
 import { sharedMissionsAvailable } from '../../lib/sync'
 import { CI_PHONE_HINT, normalizeCiPhone } from '../../lib/phone'
-import { MISSION_TONE, PAYMENT_METHODS, PRESCRIPTION_TONE, RELATION_LABEL, missionAgent } from '../../data/statusUi'
+import { MISSION_TONE, PRESCRIPTION_TONE, RELATION_LABEL, missionAgent } from '../../data/statusUi'
 
 export default function PrescriptionDetail() {
   const { id = '' } = useParams()
@@ -36,7 +36,6 @@ export default function PrescriptionDetail() {
   const [address, setAddress] = useState(user.address ?? '')
   const [phone, setPhone] = useState(user.phone ?? '')
   const setUser = useStore((s) => s.setUser)
-  const [method, setMethod] = useState(PAYMENT_METHODS[0]!.id)
   const [paying, setPaying] = useState(false)
   const [payError, setPayError] = useState('')
   // Position GPS obligatoire : elle fixe le lieu de livraison, la distance et donc le prix de la livraison.
@@ -98,7 +97,7 @@ export default function PrescriptionDetail() {
       estimate: { medications: estimate.medications, service: estimate.service, delivery: estimate.delivery, total: estimate.total },
       address: address.trim(),
       position: user.position,
-      paymentMethod: method,
+      paymentMethod: 'Wave',
       patientPhone: phoneOk,
     })
     setPaying(false)
@@ -259,27 +258,19 @@ export default function PrescriptionDetail() {
               {gps !== 'ok' && gps !== 'loading' && <Button size="sm" className="mt-2" onClick={locate}><MapPin size={14} /> Activer ma localisation</Button>}
             </div>
 
-            <p className="mt-4 mb-2 text-sm font-semibold text-slate-700">Moyen de paiement</p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {PAYMENT_METHODS.map((pm) => (
-                <button
-                  key={pm.id}
-                  onClick={() => setMethod(pm.id)}
-                  className={cx(
-                    'flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition',
-                    method === pm.id ? 'border-brand-500 bg-brand-50 text-brand-800 ring-2 ring-brand-500/20' : 'border-slate-200 bg-white hover:bg-slate-50',
-                  )}
-                >
-                  <span className="text-lg">{pm.emoji}</span>{pm.id}
-                </button>
-              ))}
+            <div className="mt-4 rounded-xl bg-sky-50 p-3 text-sm text-sky-900 ring-1 ring-sky-200">
+              <p className="font-bold">🌊 Paiement par Wave, avant l'achat</p>
+              <p className="mt-1 text-xs leading-relaxed">
+                Un médicament sorti de la pharmacie ne peut pas être rendu : vous payez donc d'abord <b>{fcfa(estimate.total)}</b> par Wave
+                (QR code PHARMA CI à l'étape suivante). Dès que PHARMA CI a vérifié votre paiement, la mission part chez les agents.
+              </p>
             </div>
 
             <Button size="lg" variant="accent" className="mt-4 w-full" onClick={() => void pay()} disabled={!address.trim() || !phoneOk || gps !== 'ok' || paying}>
-              <Rocket size={18} /> {paying ? 'ENVOI AUX AGENTS…' : 'PAYER ET LANCER LA MISSION'}
+              <Rocket size={18} /> {paying ? 'ENREGISTREMENT…' : 'CONTINUER VERS LE PAIEMENT WAVE'}
             </Button>
             {payError && <p role="alert" className="mt-2 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">{payError}</p>}
-            <p className="mt-2 text-center text-xs text-slate-500">Un agent PHARMA CI prend la mission et peut vous appeler en cas de souci. Votre ordonnance sera verrouillée pendant la mission.</p>
+            <p className="mt-2 text-center text-xs text-slate-500">Après votre paiement, un agent PHARMA CI prend la mission et peut vous appeler en cas de souci. Votre ordonnance sera verrouillée pendant la mission.</p>
           </Card>
         </Section>
       )}
@@ -318,15 +309,6 @@ export default function PrescriptionDetail() {
       </div>
 
       <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-xs text-slate-400"><ShieldCheck size={12} /> Chaque consultation de cette ordonnance est journalisée.</p>
-
-      <Modal open={paying} onClose={() => {}} title="Paiement en cours">
-        <div className="flex flex-col items-center gap-3 py-6 text-center">
-          <Loader2 size={36} className="animate-spin text-brand-500" />
-          <p className="font-bold">Paiement {method} (simulation)…</p>
-          <p className="text-sm text-slate-500">Montant du service : {estimate ? fcfa(estimate.service + estimate.delivery) : '—'}</p>
-          <p className="flex items-center gap-1 text-xs text-slate-400"><CreditCard size={12} /> Démo : aucun débit réel</p>
-        </div>
-      </Modal>
 
       <Modal open={renewOpen} onClose={() => setRenewOpen(false)} title="Demander un renouvellement">
         <Notice tone="orange">
