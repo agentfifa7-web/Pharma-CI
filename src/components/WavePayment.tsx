@@ -49,21 +49,32 @@ export default function WavePayment({ mission: m }: { mission: Mission }) {
         <>
           <ol className="mt-3 space-y-3 text-sm">
             <li>
-              <b>1.</b> Ouvrez Wave et scannez le QR code de PHARMA CI{settings?.waveLink ? ', ou appuyez sur le bouton' : ''}. Montant : <b>{fcfa(amount)}</b>.
+              <b>1.</b> Payez <b>{fcfa(amount)}</b> à PHARMA CI avec Wave.
               {settings === undefined ? (
-                <p className="mt-2 text-xs text-slate-500">Chargement du QR code…</p>
-              ) : settings.waveQr ? (
-                <img src={settings.waveQr} alt="QR code Wave de PHARMA CI" className="mx-auto mt-2 w-56 max-w-full rounded-xl bg-white p-2 ring-1 ring-slate-200" />
-              ) : !settings.waveLink && (
-                <p className="mt-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Le QR code de paiement n'est pas encore disponible. Contactez le support PHARMA CI.</p>
+                <p className="mt-2 text-xs text-slate-500">Chargement…</p>
+              ) : (
+                <>
+                  {settings.waveLink && (
+                    <>
+                      <a href={settings.waveLink} target="_blank" rel="noreferrer" className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-3 text-base font-bold text-white shadow-md shadow-sky-500/25 hover:bg-sky-600">
+                        🌊 Payer avec Wave sur ce téléphone <ExternalLink size={16} />
+                      </a>
+                      <p className="mt-1 text-center text-xs text-slate-500">L'application Wave s'ouvre : saisissez le montant de {fcfa(amount)} et validez.</p>
+                    </>
+                  )}
+                  {settings.waveQr && (
+                    <details className="mt-2" open={!settings.waveLink}>
+                      <summary className="cursor-pointer text-center text-xs font-semibold text-sky-700">{settings.waveLink ? 'Ou scannez le QR code depuis un autre téléphone' : 'Scannez ce QR code avec Wave'}</summary>
+                      <img src={settings.waveQr} alt="QR code Wave de PHARMA CI" className="mx-auto mt-2 w-56 max-w-full rounded-xl bg-white p-2 ring-1 ring-slate-200" />
+                    </details>
+                  )}
+                  {!settings.waveLink && !settings.waveQr && (
+                    <p className="mt-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">Le moyen de paiement n'est pas encore disponible. Contactez le support PHARMA CI.</p>
+                  )}
+                  {settings.waveName && <p className="mt-1 text-center text-xs text-slate-500">Marchand : {settings.waveName}{settings.waveNumber ? ` · ${settings.waveNumber}` : ''}</p>}
+                  {settings.note && <p className="mt-2 text-xs text-slate-500">{settings.note}</p>}
+                </>
               )}
-              {settings?.waveName && <p className="mt-1 text-center text-xs text-slate-500">Marchand : {settings.waveName}{settings.waveNumber ? ` · ${settings.waveNumber}` : ''}</p>}
-              {settings?.waveLink && (
-                <a href={settings.waveLink} target="_blank" rel="noreferrer" className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-600">
-                  Payer avec Wave <ExternalLink size={14} />
-                </a>
-              )}
-              {settings?.note && <p className="mt-2 text-xs text-slate-500">{settings.note}</p>}
             </li>
             <li>
               <b>2.</b> Après le paiement, copiez la <b>référence de la transaction</b> (dans l'historique Wave) et collez-la ici :
