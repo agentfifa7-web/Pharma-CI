@@ -6,11 +6,24 @@ import { dateTimeFr, fcfa } from '../../lib/format'
 import type { Mission, PaymentSettings } from '../../types'
 import { Button, Card, EmptyState, Input, Notice, PageHeader, Textarea } from '../../components/ui'
 
-/** Réduit l'image du QR code (au plus 600 px) pour qu'elle reste légère. */
-function shrinkImage(file: File): Promise<string> {
+/**
+ * Lit l'image du QR code : renvoie l'image réduite (au plus 600 px, pour rester légère) et le lien de paiement
+ * caché dans le QR code (les QR codes marchands Wave contiennent une adresse https://…), s'il est lisible.
+ */
+async function readQrImage(file: File): Promise<{ image: string; link?: string }> {
+  const { default: jsQR } = await import('jsqr')
   return new Promise((resolve, reject) => {
     const img = new Image()
     img.onload = () => {
+      let link: string | undefined
+      const full = document.createElement('canvas')
+      const big = Math.min(1, 1600 / Math.max(img.width, img.height))
+      full.width = Math.round(img.width * big)
+      full.height = Math.round(img.height * big)
+      const fctx = full.getContext('2d', { willReadFrequently: true })!
+      fctx.drawImage(img, 0, 0, full.width, full.height)
+      const code = jsQR(fctx.getImageData(0, 0, full.width, full.height).data, full.width, full.height)
+      if (code?.data && /^https:\/\//i.test(code.data.trim())) link = code.data.trim()
       const scale = Math.min(1, 600 / Math.max(img.width, img.height))
       const canvas = document.createElement('canvas')
       canvas.width = Math.round(img.width * scale)
@@ -20,7 +33,7 @@ function shrinkImage(file: File): Promise<string> {
       ctx.fillRect(0, 0, canvas.width, canvas.height)
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
       URL.revokeObjectURL(img.src)
-      resolve(canvas.toDataURL('image/png'))
+      resolve({ image: canvas.toDataURL('image/png'), link })
     }
     img.onerror = reject
     img.src = URL.createObjectURL(file)
@@ -74,8 +87,9 @@ export default function AdminPayments() {
     if (!file) return
     try {
       setSettings((s) => ({ ...s, waveQr: '' }))
-      const waveQr = await shrinkImage(file)
-      setSettings((s) => ({ ...s, waveQr }))
+      const { image, link } = await readQrImage(file)
+      setSettings((s) => ({ ...s, waveQr: image, waveLink: link ?? s.waveLink }))
+      setSaved(link ? 'Lien de paiement trouvé dans le QR code ✔ — appuyez sur Enregistrer' : "Le lien n'a pas pu être lu dans l'image : collez-le à la main si vous l'avez, puis Enregistrer.")
     } catch {
       setError("Cette image n'a pas pu être lue. Essayez une capture d'écran du QR code au format PNG ou JPEG.")
     }
@@ -133,7 +147,8 @@ export default function AdminPayments() {
 
       <Card>
         <p className="font-bold">Votre QR code marchand Wave</p>
-        <p className="mt-1 text-sm text-slate-600">Les clients le voient au moment de payer. Ajoutez une photo ou une capture d'écran nette du QR code donné par Wave.</p>
+        <p className="mt-1 text-sm text-slate-600">Les clients le voient au moment de payer. Ajoutez une photo ou une capture d'écran nette du QR code donné par Wave : le lien de paiement est lu automatiquement,
+          pour que le client paie d'un simple appui sur son téléphone.</p>
         <div className="mt-3 flex flex-wrap items-center gap-4">
           {settings.waveQr ? <img src={settings.waveQr} alt="QR code Wave" className="w-40 rounded-xl ring-1 ring-slate-200" /> : <div className="grid h-40 w-40 place-items-center rounded-xl bg-slate-50 text-xs text-slate-400 ring-1 ring-slate-200">Pas de QR code</div>}
           <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-semibold hover:bg-slate-200">
@@ -143,7 +158,7 @@ export default function AdminPayments() {
         </div>
         <Input label="Nom du marchand affiché" className="mt-3" value={settings.waveName ?? ''} onChange={(e) => setSettings((s) => ({ ...s, waveName: e.target.value }))} placeholder="PHARMA CI" />
         <Input label="Numéro Wave (facultatif)" className="mt-3" value={settings.waveNumber ?? ''} onChange={(e) => setSettings((s) => ({ ...s, waveNumber: e.target.value }))} placeholder="07 00 00 00 00" />
-        <Input label="Lien de paiement Wave (facultatif, commence par https://)" className="mt-3" value={settings.waveLink ?? ''} onChange={(e) => setSettings((s) => ({ ...s, waveLink: e.target.value }))} />
+        <Input label="Lien de paiement Wave (rempli tout seul à partir du QR code ; commence par https://)" className="mt-3" value={settings.waveLink ?? ''} onChange={(e) => setSettings((s) => ({ ...s, waveLink: e.target.value }))} />
         <Textarea label="Message pour les clients (facultatif)" className="mt-3" rows={2} value={settings.note ?? ''} onChange={(e) => setSettings((s) => ({ ...s, note: e.target.value }))} placeholder="Ex. Paiements vérifiés de 8 h à 20 h." />
         <div className="mt-3 flex items-center gap-3">
           <Button onClick={() => void save()}>Enregistrer</Button>
