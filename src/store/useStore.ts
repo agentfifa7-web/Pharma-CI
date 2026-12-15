@@ -15,6 +15,7 @@ export type Notification = { id: string; at: string; title: string; body: string
 export type AuditEntry = { id: string; at: string; actor: string; action: string; ref: string }
 
 export const MISSION_LABEL: Record<MissionStatus, string> = {
+  attente_paiement: 'En attente de votre paiement Wave',
   payee: 'Mission lancée — recherche d\'un agent',
   agent_affecte: 'Agent affecté',
   en_pharmacie: 'Agent en pharmacie',
@@ -105,6 +106,8 @@ type State = {
   tickDelivery: (missionId: string) => void
   confirmDelivery: (missionId: string, code: string) => boolean
   cancelMission: (missionId: string, reason: string) => void
+  /** Le patient indique la référence de sa transaction Wave (vérifiée ensuite par PHARMA CI). */
+  declarePayment: (missionId: string, reference: string) => Promise<{ ok: boolean; error?: string }>
   rateMission: (missionId: string, rating: Rating) => void
 
   // Missions partagées (patient ↔ agent)
@@ -266,9 +269,9 @@ export const useStore = create<State>()(
           const profile = get().profiles.find((x) => x.id === p.profileId)
           const mission: Mission = {
             id: `MIS-${randomCode(6)}`, prescriptionId, profileId: p.profileId, patientName: profile?.name ?? get().user.name,
-            deliveryAddress: address, deliveryPosition: position, createdAt: now(), status: 'payee', estimate,
-            partial: false, otp: otpCode(), paymentMethod,
-            timeline: [{ at: now(), status: 'payee', label: `Paiement du service confirmé (${paymentMethod})` }],
+            deliveryAddress: address, deliveryPosition: position, createdAt: now(), status: 'attente_paiement', estimate,
+            partial: false, otp: otpCode(), paymentMethod, payment: { method: paymentMethod, amount: estimate.total },
+            timeline: [{ at: now(), status: 'attente_paiement', label: `Mission enregistrée — en attente de votre paiement ${paymentMethod}` }],
             remote: true, token: randomCode(24), patientPhone: patientPhone || get().user.phone,
             // Copie de l'ordonnance pour l'agent : 3 photos au plus, pour rester léger.
             prescription: { id: p.id, lines: p.lines, previews: p.previews.slice(0, 3), fileNames: p.fileNames.slice(0, 3) },
@@ -280,8 +283,19 @@ export const useStore = create<State>()(
             locked: true, missionId: mission.id, status: 'mission_lancee',
             history: [...x.history, { at: now(), event: `🔒 Ordonnance verrouillée — mission ${mission.id}` }],
           }))
-          get().notify({ title: 'Mission lancée 🚀', body: `Votre mission ${mission.id} est transmise aux agents PHARMA CI.`, link: `/missions/${mission.id}`, tone: 'success' })
+          get().notify({ title: 'Payez pour lancer la mission 💳', body: `Mission ${mission.id} : payez ${mission.estimate.total} FCFA par Wave. Elle part chez les agents dès que PHARMA CI a vérifié le paiement.`, link: `/missions/${mission.id}`, tone: 'warning' })
           return { ok: true, mission }
+        },
+
+        declarePayment: async (missionId, reference) => {
+          const m = get().missions.find((x) => x.id === missionId)
+          if (!m || m.status !== 'attente_paiement' || !m.token) return { ok: false, error: 'Mission introuvable' }
+          const payment = { ...(m.payment ?? { amount: m.estimate.total }), reference: reference.trim(), declaredAt: now(), refusedNote: undefined }
+          const next: Mission = { ...m, payment, timeline: [...m.timeline, { at: now(), status: 'info', label: `Paiement Wave déclaré (réf. ${reference.trim()}) — vérification par PHARMA CI` }] }
+          const res = await updateMission(next, { token: m.token })
+          if (!res.ok) return { ok: false, error: res.error }
+          set((s) => ({ missions: s.missions.map((x) => (x.id === missionId ? { ...next, rev: res.rev, syncPending: false } : x)) }))
+          return { ok: true }
         },
 
         assignAgent: (missionId) => {

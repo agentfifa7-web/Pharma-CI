@@ -7,6 +7,7 @@ import type { LatLng, Mission } from '../../types'
 import { MISSION_LABEL, useStore } from '../../store/useStore'
 import { Badge, Button, ButtonLink, Card, EmptyState, Modal, Notice, PageHeader, Section, Select, Stars, Textarea, cx } from '../../components/ui'
 import MapView, { type MapMarker } from '../../components/MapView'
+import WavePayment from '../../components/WavePayment'
 import { pharmacyById } from '../../services/pharmacyProvider'
 import { VEHICLE_LABEL } from '../../data/agents'
 import { dateTimeFr, fcfa, initials, timeFr } from '../../lib/format'
@@ -64,7 +65,7 @@ export default function MissionTracking() {
   }
 
   const stepIdx = missionStepIndex(m.status)
-  const cancellable = m.status === 'payee' || m.status === 'agent_affecte' || m.status === 'en_pharmacie'
+  const cancellable = m.status === 'attente_paiement' || m.status === 'payee' || m.status === 'agent_affecte' || m.status === 'en_pharmacie'
   const showOtp = m.status === 'en_route' || m.status === 'achat_effectue'
   const done = m.status === 'livree'
   const gap = m.invoice ? m.invoice.amount - m.estimate.medications : 0
@@ -126,6 +127,8 @@ export default function MissionTracking() {
       )}
 
       {/* Écart de prix */}
+      {m.status === 'attente_paiement' && m.remote && <WavePayment mission={m} />}
+
       {m.status === 'ecart_prix' && m.invoice && (
         <div className="mb-4 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 shadow-sm">
           <p className="flex items-start gap-2 text-base font-extrabold text-amber-900"><AlertTriangle className="mt-0.5 shrink-0" size={20} /> ⚠️ Le montant réel de la pharmacie est supérieur à l'estimation</p>
@@ -280,6 +283,8 @@ export default function MissionTracking() {
                   <div><p className="font-bold">Recherche de l'agent le plus proche…</p><p className="text-sm text-slate-500">Affectation automatique en cours</p></div>
                 )}
               </Card>
+            ) : m.status === 'attente_paiement' ? (
+              <Card><p className="text-sm text-slate-500">💳 Un agent sera affecté dès que votre paiement aura été vérifié.</p></Card>
             ) : (
               <Card><p className="text-sm text-slate-500">Aucun agent affecté.</p></Card>
             )}

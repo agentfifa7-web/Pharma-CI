@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   AlertTriangle, BarChart3, Bell, Bike, BookOpen, Bot, Building2, Camera, ChevronDown, ClipboardList, Download, FileText, Headset, Home, LayoutDashboard,
-  Lock, LogOut, Map, MapPin, Menu, MessageCircle, Newspaper, Pill, ScanLine, Shield, ShieldAlert, Siren, Stethoscope, Truck, User, Users, X,
+  Lock, LogOut, Map, MapPin, Menu, MessageCircle, Newspaper, Pill, ScanLine, Shield, ShieldAlert, Siren, Stethoscope, Truck, User, Users, Wallet, X,
 } from 'lucide-react'
 import { useActiveProfile, useStore } from '../store/useStore'
 import { DemoBanner, cx } from './ui'
@@ -305,6 +305,7 @@ export function AdminLayout() {
       nav={[
         { to: '/admin', label: 'Command Center', icon: <LayoutDashboard size={16} />, end: true },
         { to: '/admin/missions', label: 'Missions', icon: <Truck size={16} /> },
+        { to: '/admin/paiements', label: 'Paiements Wave', icon: <Wallet size={16} /> },
         { to: '/admin/ordonnances', label: 'Ordonnances', icon: <FileText size={16} /> },
         { to: '/admin/agents', label: 'Agents', icon: <Bike size={16} /> },
         { to: '/admin/pharmacies', label: 'Pharmacies', icon: <MapPin size={16} /> },

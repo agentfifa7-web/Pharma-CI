@@ -40,7 +40,7 @@ Après la publication, la page « Envoyer une ordonnance » lit les ordonnances 
 ## Mettre à jour le service
 Quand `worker.js` change dans ce dépôt, il faut recoller le code chez Cloudflare (la clé, elle, est conservée) :
 **Workers & Pages** → `ordonnance-ia` → **Edit code** → tout effacer → coller le nouveau `worker.js` → **Deploy**.
-L'adresse du service affiche alors le numéro de version (`"version":12`).
+L'adresse du service affiche alors le numéro de version (`"version":13`).
 
 ## Missions partagées entre patients et agents (base de données)
 Sans cette base, une mission n'existe que sur le téléphone du patient : l'agent ne la reçoit pas sur son propre
@@ -134,3 +134,17 @@ l'adresse et l'ordonnance de tous les patients. Désormais :
   (sans le code, l'adresse affiche seulement la version).
 
 Tests (sur un ordinateur avec Node 22) : `node services/ordonnance-ia/worker.test.mjs`.
+
+## Paiement Wave avant l'achat (version 13)
+Un médicament sorti de la pharmacie ne peut pas être rendu : le client paie **avant** l'achat.
+
+1. L'administratrice ajoute son QR code marchand Wave dans `https://www.pharma-ci.org/admin/paiements`
+   (photo ou capture d'écran du QR code, nom du marchand, lien de paiement facultatif) → **Enregistrer**.
+2. Le client confirme son ordonnance, son adresse et sa position, puis **Continuer vers le paiement Wave**. La mission
+   est enregistrée « en attente de paiement » : **aucun agent ne la voit**.
+3. Le client scanne le QR code, paie le montant affiché, puis colle la référence de sa transaction Wave → **J'ai payé**.
+4. L'administratrice retrouve ce paiement dans Wave Business (montant et référence), puis appuie sur **Paiement reçu**
+   dans Admin → Paiements Wave. La mission part alors chez les agents. **Paiement introuvable** prévient le client.
+
+Seule l'administratrice (code ADMIN_CODE) peut passer une mission de « en attente de paiement » à « payée » : ni le
+client ni un agent ne le peuvent. Le diagnostic compte les `paiementsAVerifier`.

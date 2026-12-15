@@ -16,6 +16,21 @@ async function call(method, path, { body, h = {} } = {}) {
 }
 const mission = { id: 'MIS-ABC123', token: 'x'.repeat(20), otp: '4321', status: 'payee', patientName: 'Awa', patientPhone: '0707070707', deliveryAddress: 'Cocody Riviera 3', deliveryPosition: { lat: 5.3612, lng: -3.9871 }, estimate: { total: 5000 }, prescription: { id: 'p', lines: [{ name: 'DOLIPRANE' }], previews: ['data:x'], fileNames: ['a.jpg'] }, timeline: [] }
 let r = await call('POST', '/missions', { body: { mission } }); assert.equal(r.status, 200)
+// Paiement Wave avant l'achat : la mission attend la confirmation de l'administration
+r = await call('GET', '/missions', { h: { 'X-Agent-Code': 'commun123' } }); assert.equal(r.body.missions.length, 0, 'invisible des agents avant paiement')
+const PT = { 'X-Mission-Token': 'x'.repeat(20) }
+r = await call('GET', '/missions/MIS-ABC123', { h: PT }); let pm = r.body.mission
+assert.equal(pm.status, 'attente_paiement'); assert.equal(pm.payment.amount, 5000)
+r = await call('PUT', '/missions/MIS-ABC123', { body: { mission: { ...pm, status: 'payee' }, baseRev: pm.rev }, h: PT }); assert.equal(r.status, 403, 'le patient ne peut pas se déclarer payé')
+r = await call('PUT', '/missions/MIS-ABC123', { body: { mission: { ...pm, payment: { reference: 'T_ABC', confirmedAt: 'x', amount: 1 } }, baseRev: pm.rev }, h: PT }); assert.equal(r.status, 200)
+r = await call('GET', '/payments-pending', { h: { 'X-Admin-Code': 'admin-secret' } }); assert.equal(r.body.missions[0].payment.reference, 'T_ABC'); assert.equal(r.body.missions[0].payment.amount, 5000); assert.equal(r.body.missions[0].payment.confirmedAt, undefined)
+r = await call('PUT', '/missions/MIS-ABC123/paiement', { body: { decision: 'recu' }, h: { 'X-Admin-Code': 'faux' } }); assert.equal(r.status, 401)
+r = await call('PUT', '/missions/MIS-ABC123/paiement', { body: { decision: 'introuvable' }, h: { 'X-Admin-Code': 'admin-secret' } }); assert.equal(r.status, 200)
+r = await call('GET', '/missions/MIS-ABC123', { h: PT }); assert.ok(r.body.mission.payment.refusedNote)
+r = await call('PUT', '/missions/MIS-ABC123/paiement', { body: { decision: 'recu' }, h: { 'X-Admin-Code': 'admin-secret' } }); assert.equal(r.status, 200)
+r = await call('GET', '/missions/MIS-ABC123', { h: PT }); assert.equal(r.body.mission.status, 'payee'); assert.ok(r.body.mission.payment.confirmedAt)
+r = await call('PUT', '/payment', { body: { payment: { waveQr: 'data:image/png;base64,AAAA', waveLink: 'https://pay.wave.com/m/test', waveName: 'PHARMA CI' } }, h: { 'X-Admin-Code': 'admin-secret' } }); assert.equal(r.status, 200)
+r = await call('GET', '/payment'); assert.equal(r.body.payment.waveName, 'PHARMA CI')
 // Transition : ancien code commun accepté tant qu'aucun code personnel
 r = await call('GET', '/missions', { h: { 'X-Agent-Code': 'commun123' } }); assert.equal(r.status, 200); assert.equal(r.body.missions[0].patientName, 'Awa')
 r = await call('GET', '/me', { h: { 'X-Agent-Code': 'commun123' } }); assert.equal(r.body.role, 'commun')
@@ -60,9 +75,10 @@ r = await call('GET', '/admin-check', { h: { 'X-Admin-Code': 'admin-secret' } })
 ip = '2.2.2.2'
 r = await call('GET', '/admin-check', { h: { 'X-Admin-Code': 'admin-secret' } }); assert.equal(r.status, 200)
 // Limite de commandes
+ip = '3.3.3.3'
 for (let i = 0; i < 10; i++) await call('POST', '/missions', { body: { mission: { ...mission, id: 'MIS-Z' + i + 'AAAA' } } })
 r = await call('POST', '/missions', { body: { mission: { ...mission, id: 'MIS-ZZZZZZ' } } }); assert.equal(r.status, 429)
 // Diagnostic protégé
 r = await call('GET', '/?diagnostic'); assert.equal(r.body.base, undefined); assert.ok(r.body.diagnostic)
-r = await call('GET', '/?diagnostic=admin-secret'); assert.equal(typeof r.body.base, 'object'); assert.equal(r.body.version, 12)
+r = await call('GET', '/?diagnostic=admin-secret'); assert.equal(typeof r.body.base, 'object'); assert.equal(r.body.version, 13)
 console.log('TOUS LES TESTS OK', r.body.base)

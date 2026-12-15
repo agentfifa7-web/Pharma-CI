@@ -21,10 +21,11 @@
  *
  * Missions (commandes) partagées entre l'application du patient et celle de l'agent, voir handleMissions.
  * Support : signalements des clients et des agents au service administratif, voir handleSupport.
+ * Paiement Wave avant l'achat : voir handlePayment.
  */
 
 const DEFAULT_ORIGINS = ['https://www.pharma-ci.org', 'https://pharma-ci.org', 'https://agentfifa7-web.github.io', 'http://localhost:5173', 'http://localhost:4173']
-const VERSION = 12
+const VERSION = 13
 const MAX_FILES = 6
 const MAX_BYTES = 12 * 1024 * 1024 // total des fichiers (base64 décodé)
 const MIME_OK = /^(image\/(jpeg|png|webp|heic|heif)|application\/pdf)$/
@@ -148,6 +149,14 @@ export default {
         return json({ error: `Erreur de la base de données : ${String(e?.message ?? e).slice(0, 200)}` }, 500)
       }
     }
+    if (url.pathname === '/payment' || url.pathname === '/payments-pending' || /^\/missions\/[^/]+\/paiement$/.test(url.pathname)) {
+      if (!allowed) return json({ error: 'Origine non autorisée' }, 403)
+      try {
+        return await handlePayment(request, env, url, json)
+      } catch (e) {
+        return json({ error: `Erreur de la base de données : ${String(e?.message ?? e).slice(0, 200)}` }, 500)
+      }
+    }
     if (url.pathname.startsWith('/missions') || url.pathname.startsWith('/agents')) {
       if (!allowed) return json({ error: 'Origine non autorisée' }, 403)
       try {
@@ -176,6 +185,7 @@ export default {
           info.base = {
             missions: await count('SELECT COUNT(*) AS n FROM missions'),
             missionsEnAttente: await count("SELECT COUNT(*) AS n FROM missions WHERE status = 'payee'"),
+            paiementsAVerifier: await count("SELECT COUNT(*) AS n FROM missions WHERE status = 'attente_paiement'"),
             agents: await count('SELECT COUNT(*) AS n FROM agents'),
             codesPersonnels: await count('SELECT COUNT(*) AS n FROM codes WHERE active = 1'),
             assureurs: await count('SELECT COUNT(*) AS n FROM partners'),
@@ -537,7 +547,7 @@ async function handleCodes(request, env, url, json) {
 }
 
 /* Champs d'une mission qui appartiennent au patient : un agent ne peut pas les modifier. */
-const PATIENT_FIELDS = ['prescriptionId', 'profileId', 'patientName', 'patientPhone', 'deliveryAddress', 'deliveryPosition', 'createdAt', 'estimate', 'paymentMethod', 'prescription', 'rating', 'priceDecision']
+const PATIENT_FIELDS = ['prescriptionId', 'profileId', 'patientName', 'patientPhone', 'deliveryAddress', 'deliveryPosition', 'createdAt', 'estimate', 'paymentMethod', 'payment', 'prescription', 'rating', 'priceDecision']
 
 /**
  * Mission vue par un agent avec un code personnel qui ne l'a pas encore acceptée : sans nom, téléphone,
@@ -570,7 +580,8 @@ async function handleMissions(request, env, url, json) {
   }
   const personal = who?.role === 'agent'
   /** Une mission est-elle visible de cet agent ? (code personnel : libre ou à lui ; admin et ancien code : toutes) */
-  const visible = (m, status) => !personal || m.agentId === who.agentId || (status === 'payee' && !m.agentId)
+  const visible = (m, status) =>
+    who?.role === 'admin' || (status !== 'attente_paiement' && (!personal || m.agentId === who.agentId || (status === 'payee' && !m.agentId)))
   const agentView = (row) => {
     const m = view(row, false)
     return personal && m.agentId !== who.agentId ? redactForAgent(m) : m
@@ -595,8 +606,13 @@ async function handleMissions(request, env, url, json) {
     if (!m || !/^MIS-[A-Z0-9]{4,12}$/.test(m.id ?? '') || typeof m.token !== 'string' || m.token.length < 16 || typeof m.otp !== 'string') {
       return json({ error: 'Mission invalide' }, 400)
     }
-    if (m.status !== 'payee') return json({ error: 'Une nouvelle mission doit être au statut « payée »' }, 400)
+    // Le client paie AVANT l'achat (un médicament sorti de la pharmacie ne peut pas être rendu) : toute nouvelle
+    // mission attend la confirmation du paiement par l'administration avant d'être proposée aux agents.
+    if (m.status !== 'payee' && m.status !== 'attente_paiement') return json({ error: 'Statut de mission invalide' }, 400)
+    m.status = 'attente_paiement'
     delete m.agentId
+    const amount = Math.round(Number(m.estimate?.total) || 0)
+    m.payment = { method: 'Wave', amount }
     const data = JSON.stringify(stripSecrets(m))
     if (data.length > MAX_MISSION_BYTES) return json({ error: 'Mission trop volumineuse (photos)' }, 413)
     const now = Date.now()
@@ -621,7 +637,17 @@ async function handleMissions(request, env, url, json) {
     let m = body?.mission
     if (!m || m.id !== id) return json({ error: 'Mission invalide' }, 400)
     if (body.baseRev !== row.rev) return json({ error: 'La mission a été modifiée entre-temps', mission: reply(row) }, 409)
-    if (!isPatient) {
+    if (isPatient) {
+      // Le patient ne peut pas se déclarer payé : seule l'administration confirme le paiement (route /paiement).
+      if (row.status === 'attente_paiement' && m.status !== 'attente_paiement' && m.status !== 'annulee') {
+        return json({ error: "Le paiement n'a pas encore été confirmé par PHARMA CI", mission: reply(row) }, 403)
+      }
+      const reference = typeof m.payment?.reference === 'string' ? m.payment.reference.trim().slice(0, 60) : stored.payment?.reference
+      m.payment = { ...stored.payment, reference, declaredAt: reference && reference !== stored.payment?.reference ? new Date().toISOString() : stored.payment?.declaredAt }
+      if (reference !== stored.payment?.reference) delete m.payment.refusedNote
+      m.estimate = stored.estimate
+    } else {
+      if (row.status === 'attente_paiement' && who.role !== 'admin') return json({ error: "Le paiement de cette mission n'est pas encore confirmé" }, 403)
       // Un agent avec un code personnel ne peut prendre qu'une mission libre, pour lui-même, ou suivre les siennes.
       if (personal && (m.agentId ?? stored.agentId) !== who.agentId) return json({ error: "Cette mission n'est pas la vôtre" }, 403)
       if (stored.agentId && m.agentId !== stored.agentId && who.role !== 'admin') return json({ error: 'Mission déjà prise par un autre agent' }, 409)
@@ -858,4 +884,76 @@ async function handleSupport(request, env, url, json) {
     return json({ ok: true })
   }
   return json({ error: 'Méthode non autorisée' }, 405)
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Paiement Wave AVANT l'achat des médicaments.
+ *
+ *  GET  /payment                    coordonnées Wave du marchand (QR code, lien, nom) : lecture publique
+ *  PUT  /payment                    { payment } modifie ces coordonnées (code ADMIN_CODE)
+ *  GET  /payments-pending           missions en attente de paiement, avec la référence donnée par le client (ADMIN_CODE)
+ *  PUT  /missions/:id/paiement      { decision: 'recu' | 'introuvable', note? } (ADMIN_CODE)
+ *        « recu » : la mission passe « payée » et part chez les agents ; « introuvable » : le client est prévenu.
+ *
+ * Le client paie avec le QR code Wave du marchand, puis saisit la référence de sa transaction ; l'administratrice la
+ * retrouve dans Wave Business et confirme. Aucune mission n'est proposée aux agents avant cette confirmation.
+ * ---------------------------------------------------------------------------------------------- */
+const MAX_PAYMENT_BYTES = 400_000
+
+async function handlePayment(request, env, url, json) {
+  if (!env.DB) return json({ error: "La base de données n'est pas encore activée (liaison D1 « DB »)." }, 503)
+  await ensureSchema(env.DB)
+  if (url.pathname === '/payment' && request.method === 'GET') {
+    const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'payment'").first()
+    return json({ payment: row ? JSON.parse(row.value) : {} })
+  }
+  if (!env.ADMIN_CODE) return json({ error: "Le code administrateur n'est pas encore configuré (secret ADMIN_CODE chez Cloudflare)." }, 503)
+  if (await tooManyFailures(request, env)) return json({ error: TOO_MANY }, 429)
+  if (!isAdmin(request, env)) {
+    await recordFailure(request, env)
+    return json({ error: 'Code administrateur incorrect' }, 401)
+  }
+
+  if (url.pathname === '/payment' && request.method === 'PUT') {
+    const p = (await request.json().catch(() => null))?.payment
+    if (!p || typeof p !== 'object') return json({ error: 'Coordonnées de paiement invalides' }, 400)
+    const qr = typeof p.waveQr === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(p.waveQr) ? p.waveQr : ''
+    const link = text(p.waveLink, 300)
+    const payment = { waveQr: qr, waveLink: /^https:\/\//.test(link) ? link : '', waveName: text(p.waveName, 80), waveNumber: text(p.waveNumber, 30), note: text(p.note, 500) }
+    const value = JSON.stringify(payment)
+    if (value.length > MAX_PAYMENT_BYTES) return json({ error: 'Image du QR code trop lourde' }, 413)
+    await env.DB.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('payment', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+      .bind(value, Date.now()).run()
+    return json({ ok: true, payment })
+  }
+
+  if (url.pathname === '/payments-pending' && request.method === 'GET') {
+    const { results } = await env.DB.prepare("SELECT rev, status, data FROM missions WHERE status = 'attente_paiement' ORDER BY created_at DESC LIMIT 200").all()
+    return json({ missions: results.map((r) => view(r, false)) })
+  }
+
+  const id = decodeURIComponent(url.pathname.split('/')[2] ?? '')
+  if (request.method !== 'PUT' || !id) return json({ error: 'Méthode non autorisée' }, 405)
+  const body = await request.json().catch(() => null)
+  const row = await env.DB.prepare('SELECT rev, status, data FROM missions WHERE id = ?').bind(id).first()
+  if (!row) return json({ error: 'Mission introuvable' }, 404)
+  if (row.status !== 'attente_paiement') return json({ error: "Cette mission n'attend pas de paiement" }, 409)
+  const m = JSON.parse(row.data)
+  const at = new Date().toISOString()
+  let status = row.status
+  if (body?.decision === 'recu') {
+    status = 'payee'
+    m.status = 'payee'
+    m.payment = { ...m.payment, confirmedAt: at }
+    delete m.payment.refusedNote
+    m.timeline = [...(m.timeline ?? []), { at, status: 'payee', label: `Paiement Wave reçu et vérifié par PHARMA CI (${m.payment.amount ?? '—'} FCFA) — mission envoyée aux agents` }]
+  } else if (body?.decision === 'introuvable') {
+    const note = text(body.note, 300) || 'Paiement introuvable dans Wave. Vérifiez la référence de votre transaction ou contactez le support.'
+    m.payment = { ...m.payment, refusedNote: note }
+    m.timeline = [...(m.timeline ?? []), { at, status: 'info', label: `Paiement non trouvé : ${note}` }]
+  } else return json({ error: 'Décision invalide' }, 400)
+  const res = await env.DB.prepare('UPDATE missions SET rev = rev + 1, status = ?, data = ?, updated_at = ? WHERE id = ? AND rev = ?')
+    .bind(status, JSON.stringify(m), Date.now(), id, row.rev).run()
+  if (!res.meta?.changes) return json({ error: 'La mission a été modifiée entre-temps, réessayez' }, 409)
+  return json({ ok: true, rev: row.rev + 1 })
 }
