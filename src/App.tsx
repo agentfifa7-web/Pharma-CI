@@ -35,6 +35,7 @@ const Profile = lazy(() => import('./pages/patient/Profile'))
 const Notifications = lazy(() => import('./pages/patient/Notifications'))
 const Install = lazy(() => import('./pages/patient/Install'))
 const Support = lazy(() => import('./pages/shared/Support'))
+const Connexion = lazy(() => import('./pages/shared/Connexion'))
 const NotFound = lazy(() => import('./pages/patient/NotFound'))
 
 const AgentDashboard = lazy(() => import('./pages/agent/AgentDashboard'))
@@ -54,6 +55,7 @@ const AdminContent = lazy(() => import('./pages/admin/AdminContent'))
 const AdminInsurers = lazy(() => import('./pages/admin/AdminInsurers'))
 const AdminSupport = lazy(() => import('./pages/admin/AdminSupport'))
 const AdminSecurity = lazy(() => import('./pages/admin/AdminSecurity'))
+const AdminAccounts = lazy(() => import('./pages/admin/AdminAccounts'))
 
 export default function App() {
   return (
@@ -94,6 +96,7 @@ export default function App() {
           <Route path="notifications" element={<Notifications />} />
           <Route path="installer" element={<Install />} />
           <Route path="support" element={<Support from="client" />} />
+          <Route path="connexion" element={<Connexion />} />
           <Route path="*" element={<NotFound />} />
         </Route>
         <Route path="agent" element={<AgentLayout />}>
@@ -109,6 +112,7 @@ export default function App() {
           <Route path="paiements" element={<AdminPayments />} />
           <Route path="ordonnances" element={<AdminPrescriptions />} />
           <Route path="agents" element={<AdminAgents />} />
+          <Route path="comptes" element={<AdminAccounts />} />
           <Route path="pharmacies" element={<AdminPharmacies />} />
           <Route path="fraude" element={<AdminFraud />} />
           <Route path="data" element={<AdminData />} />

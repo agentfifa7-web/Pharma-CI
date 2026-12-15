@@ -33,7 +33,7 @@ export default function AgentDashboard() {
       <div className="mx-auto max-w-4xl">
         <PageHeader title="PHARMA CI AGENT" subtitle="Tableau de bord de l'agent" icon={<Bike size={22} />} />
         <Notice tone="blue" icon={<Info size={16} />} className="mb-4">
-          Deux étapes pour recevoir les missions des patients sur ce téléphone : <b>1.</b> le code agent remis par PHARMA CI, <b>2.</b> votre nom et votre téléphone.
+          Deux étapes pour recevoir les missions des patients sur ce téléphone : <b>1.</b> connectez-vous à votre compte agent (la première fois, avec le code d'activation remis par PHARMA CI), <b>2.</b> complétez votre profil (zone, véhicule).
         </Notice>
         <AccessCard code={agentCode} error={syncError} />
         {agentCode && !syncError && <ProfileCard agent={agent} />}
@@ -148,7 +148,10 @@ export default function AgentDashboard() {
 /** Nom et téléphone de l'agent : le patient les voit et peut l'appeler. */
 function ProfileCard({ agent, onSaved }: { agent?: Agent; onSaved?: () => void }) {
   const saveAgentProfile = useStore((s) => s.saveAgentProfile)
-  const [form, setForm] = useState({ name: agent?.name ?? '', phone: agent?.phone ?? '', zone: agent?.zone ?? '', vehicle: agent?.vehicle ?? ('moto' as Agent['vehicle']) })
+  // Compte agent connecté : nom et numéro déjà connus.
+  const account = useStore((s) => s.account)
+  const fromAccount = account?.user.role === 'agent' ? account.user : undefined
+  const [form, setForm] = useState({ name: agent?.name || fromAccount?.name || '', phone: agent?.phone || (fromAccount ? normalizeCiPhone(fromAccount.phone) ?? '' : ''), zone: agent?.zone ?? '', vehicle: agent?.vehicle ?? ('moto' as Agent['vehicle']) })
   const phone = normalizeCiPhone(form.phone)
   const ok = form.name.trim() && phone
   return (

@@ -10,6 +10,8 @@ import { otpCode, prescriptionIdFrom, randomCode, uid } from '../lib/crypto'
 import { rankAgents } from '../lib/assign'
 import { FRAUD_PRICE_GAP } from '../lib/pricing'
 import { createMission, deleteAgent, saveAgent, updateMission, type SyncAuth } from '../lib/sync'
+import { logoutRemote, type Account } from '../lib/auth'
+import { normalizeCiPhone } from '../lib/phone'
 
 export type Notification = { id: string; at: string; title: string; body: string; read: boolean; link?: string; tone?: 'info' | 'success' | 'warning' | 'danger' }
 export type AuditEntry = { id: string; at: string; actor: string; action: string; ref: string }
@@ -62,6 +64,8 @@ type State = {
   lastSync?: string
   /** Code de l'administratrice (vérifié par le service) : seul ce téléphone voit l'espace Admin. */
   adminCode: string
+  /** Compte connecté sur ce téléphone (numéro de téléphone + mot de passe), avec sa session. */
+  account?: Account
   /** Assureurs partenaires (copie du service, gardée pour l'affichage hors connexion). */
   partners: InsurerPartner[]
   /** Coordonnées du support (copie du service, gardée pour l'affichage hors connexion). */
@@ -122,6 +126,14 @@ type State = {
   setAgentAvailability: (id: string, available: boolean) => void
   setAgentCode: (code: string) => void
   setAdminCode: (code: string) => void
+  /** Connexion à un compte : patient (profil rempli), agent (missions) ou administration (espace Admin). */
+  signIn: (account: Account) => void
+  /** Met à jour les informations du compte connecté (après modification du profil). */
+  setAccountUser: (user: Account['user']) => void
+  /** Déconnexion de ce téléphone. */
+  signOut: () => Promise<void>
+  /** Commandes du compte patient retrouvées sur le service (autre téléphone, nouvelle installation…). */
+  importOwnMissions: (missions: Mission[]) => void
   setPartners: (partners: InsurerPartner[]) => void
   setSupportContact: (contact: SupportContact) => void
   /** Ajoute ou met à jour un signalement de ce téléphone (le secret de suivi est conservé). */
@@ -172,6 +184,7 @@ const initial = () => ({
   agentCode: '',
   agentSyncError: undefined as string | undefined,
   adminCode: '',
+  account: undefined as Account | undefined,
   partners: [] as InsurerPartner[],
   supportContact: {} as SupportContact,
   supportTickets: [] as SupportTicket[],
@@ -276,7 +289,7 @@ export const useStore = create<State>()(
             // Copie de l'ordonnance pour l'agent : 3 photos au plus, pour rester léger.
             prescription: { id: p.id, lines: p.lines, previews: p.previews.slice(0, 3), fileNames: p.fileNames.slice(0, 3) },
           }
-          const res = await createMission(mission)
+          const res = await createMission(mission, get().account?.user.role === 'patient' ? get().account?.token : undefined)
           if (!res.ok) return { ok: false, error: res.error }
           set((s) => ({ missions: [{ ...mission, rev: res.rev, syncPending: false }, ...s.missions] }))
           patchPrescription(prescriptionId, (x) => ({
@@ -436,7 +449,7 @@ export const useStore = create<State>()(
           if (!m?.remote || !m.syncPending) return
           if (inflight.has(id)) return scheduleSync(id)
           inflight.add(id)
-          const res = m.rev ? await updateMission(m, authFor(m)) : await createMission(m)
+          const res = m.rev ? await updateMission(m, authFor(m)) : await createMission(m, get().account?.user.role === 'patient' ? get().account?.token : undefined)
           inflight.delete(id)
           if (res.ok) {
             // Si la mission a encore changé pendant l'envoi, la nouvelle version part au tour suivant.
@@ -531,6 +544,53 @@ export const useStore = create<State>()(
         setAgentCode: (agentCode) => set({ agentCode: agentCode.trim(), agentSyncError: undefined }),
         setAgentSyncError: (agentSyncError) => set({ agentSyncError }),
         setAdminCode: (adminCode) => set({ adminCode: adminCode.trim() }),
+        signIn: (account) => {
+          const { token, user } = account
+          // Un seul compte par téléphone : l'accès de l'ancien compte est retiré.
+          const old = get().account?.token
+          if (old) set((s) => ({ adminCode: s.adminCode === old ? '' : s.adminCode, agentCode: s.agentCode === old ? '' : s.agentCode }))
+          set({ account })
+          if (user.role === 'admin') set({ adminCode: token, agentCode: token, agentSyncError: undefined })
+          else if (user.role === 'agent') set({ agentCode: token, agentSyncError: undefined })
+          if (user.role === 'patient') get().setAccountUser(user)
+        },
+        setAccountUser: (user) => {
+          const s = get()
+          if (s.account) set({ account: { ...s.account, user } })
+          if (user.role !== 'patient') return
+          // Le profil du patient suit son compte : nom, téléphone, adresse.
+          const self = s.profiles.find((p) => p.relation === 'moi')
+          if (self && (self.name === 'Moi' || self.name === s.user.name)) get().updateProfile(self.id, { name: user.name })
+          set((st) => ({
+            user: {
+              ...st.user,
+              name: user.name,
+              phone: normalizeCiPhone(user.phone) ?? user.phone,
+              address: user.profile.address || st.user.address,
+              commune: user.profile.commune || st.user.commune,
+            },
+          }))
+        },
+        signOut: async () => {
+          const account = get().account
+          if (!account) return
+          void logoutRemote(account.token)
+          set((s) => ({
+            account: undefined,
+            adminCode: s.adminCode === account.token ? '' : s.adminCode,
+            agentCode: s.agentCode === account.token ? '' : s.agentCode,
+          }))
+        },
+        importOwnMissions: (list) => {
+          for (const remote of list) {
+            const local = get().missions.find((x) => x.id === remote.id)
+            if (!local) set((s) => ({ missions: [{ ...remote, remote: true, syncPending: false }, ...s.missions] }))
+            else {
+              if (!local.token && remote.token) replaceMission(remote.id, () => ({ token: remote.token }))
+              get().applyRemoteMission(remote)
+            }
+          }
+        },
         setPartners: (partners) => set({ partners }),
         setSupportContact: (supportContact) => set({ supportContact }),
         saveSupportTicket: (t) =>

@@ -22,10 +22,11 @@
  * Missions (commandes) partagées entre l'application du patient et celle de l'agent, voir handleMissions.
  * Support : signalements des clients et des agents au service administratif, voir handleSupport.
  * Paiement Wave avant l'achat : voir handlePayment.
+ * Comptes de connexion (patients, agents, administration) : voir handleAuth.
  */
 
 const DEFAULT_ORIGINS = ['https://www.pharma-ci.org', 'https://pharma-ci.org', 'https://agentfifa7-web.github.io', 'http://localhost:5173', 'http://localhost:4173']
-const VERSION = 13
+const VERSION = 14
 const MAX_FILES = 6
 const MAX_BYTES = 12 * 1024 * 1024 // total des fichiers (base64 décodé)
 const MIME_OK = /^(image\/(jpeg|png|webp|heic|heif)|application\/pdf)$/
@@ -104,7 +105,7 @@ export default {
     const cors = {
       'Access-Control-Allow-Origin': allowed ? origin : DEFAULT_ORIGINS[0],
       'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, X-Agent-Code, X-Admin-Code, X-Mission-Token, X-Ticket-Token',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Agent-Code, X-Admin-Code, X-Mission-Token, X-Ticket-Token',
       'Access-Control-Max-Age': '86400',
       Vary: 'Origin',
     }
@@ -119,11 +120,19 @@ export default {
       if (!allowed) return json({ error: 'Origine non autorisée' }, 403)
       if (!env.ADMIN_CODE) return json({ error: "Le code administrateur n'est pas encore configuré (secret ADMIN_CODE chez Cloudflare)." }, 503)
       if (await tooManyFailures(request, env)) return json({ error: TOO_MANY }, 429)
-      if (!isAdmin(request, env)) {
+      if (!(await isAdmin(request, env))) {
         await recordFailure(request, env)
         return json({ error: 'Code administrateur incorrect' }, 401)
       }
       return json({ admin: true })
+    }
+    if (url.pathname.startsWith('/auth/') || url.pathname.startsWith('/users')) {
+      if (!allowed) return json({ error: 'Origine non autorisée' }, 403)
+      try {
+        return url.pathname.startsWith('/users') ? await handleUsers(request, env, url, json) : await handleAuth(request, env, url, json)
+      } catch (e) {
+        return json({ error: `Erreur de la base de données : ${String(e?.message ?? e).slice(0, 200)}` }, 500)
+      }
     }
     if (url.pathname === '/me' || url.pathname.startsWith('/codes')) {
       if (!allowed) return json({ error: 'Origine non autorisée' }, 403)
@@ -169,7 +178,7 @@ export default {
       const info = { ok: true, service: 'PHARMA CI — lecture des ordonnances', version: VERSION, configured: !!env.GEMINI_API_KEY, missions: !!env.DB, agentCode: !!env.AGENT_CODE, adminCode: !!env.ADMIN_CODE }
       // https://…workers.dev/?diagnostic : vérifie la clé et la disponibilité de chaque modèle (petite question texte).
       // Le diagnostic lance de vrais appels à Gemini : réservé à l'administratrice (?diagnostic=<code admin>).
-      const diagnostic = url.searchParams.has('diagnostic') && !!env.ADMIN_CODE && (url.searchParams.get('diagnostic') === env.ADMIN_CODE || isAdmin(request, env))
+      const diagnostic = url.searchParams.has('diagnostic') && !!env.ADMIN_CODE && (url.searchParams.get('diagnostic') === env.ADMIN_CODE || (await isAdmin(request, env)))
       if (url.searchParams.has('diagnostic') && !diagnostic) info.diagnostic = "Ajoutez le code administrateur : ?diagnostic=VOTRE_CODE"
       if (diagnostic && env.GEMINI_API_KEY) {
         const specs = [...plan(env), ...DIAGNOSTIC_EXTRA.filter((d) => !plan(env).some((p) => p.model === d.model))]
@@ -408,6 +417,8 @@ async function ensureSchema(db) {
   await db.prepare('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)').run()
   await db.prepare('CREATE TABLE IF NOT EXISTS codes (agent_id TEXT PRIMARY KEY, name TEXT NOT NULL, code_hash TEXT NOT NULL UNIQUE, active INTEGER NOT NULL, created_at INTEGER NOT NULL, revoked_at INTEGER)').run()
   await db.prepare('CREATE TABLE IF NOT EXISTS throttle (key TEXT PRIMARY KEY, n INTEGER NOT NULL, reset_at INTEGER NOT NULL)').run()
+  await db.prepare('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, phone TEXT NOT NULL UNIQUE, name TEXT NOT NULL, role TEXT NOT NULL, agent_id TEXT, pass TEXT NOT NULL, profile TEXT, active INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)').run()
+  await db.prepare('CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)').run()
   schemaReady = true
 }
 
@@ -434,7 +445,7 @@ function view(row, forPatient) {
  *
  * L'ancien code commun AGENT_CODE n'est accepté que tant qu'aucun code personnel n'existe (période de transition).
  * ---------------------------------------------------------------------------------------------- */
-const TOO_MANY = 'Trop d’essais de code. Patientez 15 minutes avant de réessayer.'
+const TOO_MANY = 'Trop d’essais (code ou mot de passe faux). Patientez 15 minutes avant de réessayer.'
 const FAIL_LIMIT = 10 // essais de code faux par adresse IP…
 const FAIL_WINDOW_MS = 15 * 60_000 // … sur 15 minutes
 const IA_PER_IP_HOUR = 30 // lectures d'ordonnances par adresse IP et par heure
@@ -464,8 +475,13 @@ async function recordFailure(request, env) {
   if (env.DB) await hit(env.DB, `echec:${clientIp(request)}`, FAIL_WINDOW_MS)
 }
 
-function isAdmin(request, env) {
-  return !!env.ADMIN_CODE && (request.headers.get('X-Admin-Code') ?? '') === env.ADMIN_CODE
+/** Administration : le code ADMIN_CODE, ou la session d'un compte administrateur (connexion par téléphone). */
+async function isAdmin(request, env) {
+  const code = (request.headers.get('X-Admin-Code') ?? '').trim()
+  if (!code) return false
+  if (env.ADMIN_CODE && code === env.ADMIN_CODE) return true
+  if (!isSessionToken(code)) return false
+  return (await sessionUser(env, code))?.role === 'admin'
 }
 
 async function sha256(text) {
@@ -484,6 +500,13 @@ async function agentIdentity(request, env) {
   if (env.ADMIN_CODE && code === env.ADMIN_CODE) return { role: 'admin' }
   if (!env.DB) return null
   await ensureSchema(env.DB)
+  // Session d'un compte (connexion par téléphone et mot de passe).
+  if (isSessionToken(code)) {
+    const user = await sessionUser(env, code)
+    if (user?.role === 'admin') return { role: 'admin' }
+    if (user?.role === 'agent' && user.agentId) return { role: 'agent', agentId: user.agentId, name: user.name }
+    return null
+  }
   const row = await env.DB.prepare('SELECT agent_id, name FROM codes WHERE code_hash = ? AND active = 1').bind(await sha256(code)).first()
   if (row) return { role: 'agent', agentId: row.agent_id, name: row.name }
   if (env.AGENT_CODE && code === env.AGENT_CODE) {
@@ -517,7 +540,7 @@ async function handleCodes(request, env, url, json) {
   if (!env.DB) return json({ error: "La base de données n'est pas encore activée (liaison D1 « DB »)." }, 503)
   if (!env.ADMIN_CODE) return json({ error: "Le code administrateur n'est pas encore configuré (secret ADMIN_CODE chez Cloudflare)." }, 503)
   if (await tooManyFailures(request, env)) return json({ error: TOO_MANY }, 429)
-  if (!isAdmin(request, env)) {
+  if (!(await isAdmin(request, env))) {
     await recordFailure(request, env)
     return json({ error: 'Code administrateur incorrect' }, 401)
   }
@@ -547,7 +570,7 @@ async function handleCodes(request, env, url, json) {
 }
 
 /* Champs d'une mission qui appartiennent au patient : un agent ne peut pas les modifier. */
-const PATIENT_FIELDS = ['prescriptionId', 'profileId', 'patientName', 'patientPhone', 'deliveryAddress', 'deliveryPosition', 'createdAt', 'estimate', 'paymentMethod', 'payment', 'prescription', 'rating', 'priceDecision']
+const PATIENT_FIELDS = ['ownerId', 'prescriptionId', 'profileId', 'patientName', 'patientPhone', 'deliveryAddress', 'deliveryPosition', 'createdAt', 'estimate', 'paymentMethod', 'payment', 'prescription', 'rating', 'priceDecision']
 
 /**
  * Mission vue par un agent avec un code personnel qui ne l'a pas encore acceptée : sans nom, téléphone,
@@ -611,6 +634,13 @@ async function handleMissions(request, env, url, json) {
     if (m.status !== 'payee' && m.status !== 'attente_paiement') return json({ error: 'Statut de mission invalide' }, 400)
     m.status = 'attente_paiement'
     delete m.agentId
+    // Commande passée depuis un compte patient connecté : elle reste visible dans « Mes commandes » sur tout téléphone.
+    delete m.ownerId
+    const bearer = bearerToken(request)
+    if (bearer) {
+      const owner = await sessionUser(env, bearer)
+      if (owner) m.ownerId = owner.id
+    }
     const amount = Math.round(Number(m.estimate?.total) || 0)
     m.payment = { method: 'Wave', amount }
     const data = JSON.stringify(stripSecrets(m))
@@ -646,6 +676,8 @@ async function handleMissions(request, env, url, json) {
       m.payment = { ...stored.payment, reference, declaredAt: reference && reference !== stored.payment?.reference ? new Date().toISOString() : stored.payment?.declaredAt }
       if (reference !== stored.payment?.reference) delete m.payment.refusedNote
       m.estimate = stored.estimate
+      if (stored.ownerId) m.ownerId = stored.ownerId
+      else delete m.ownerId
     } else {
       if (row.status === 'attente_paiement' && who.role !== 'admin') return json({ error: "Le paiement de cette mission n'est pas encore confirmé" }, 403)
       // Un agent avec un code personnel ne peut prendre qu'une mission libre, pour lui-même, ou suivre les siennes.
@@ -743,7 +775,7 @@ async function handlePartners(request, env, url, json) {
   }
   if (!env.ADMIN_CODE) return json({ error: "Le code administrateur n'est pas encore configuré (secret ADMIN_CODE chez Cloudflare)." }, 503)
   if (await tooManyFailures(request, env)) return json({ error: TOO_MANY }, 429)
-  if (!isAdmin(request, env)) {
+  if (!(await isAdmin(request, env))) {
     await recordFailure(request, env)
     return json({ error: 'Code administrateur incorrect' }, 401)
   }
@@ -805,7 +837,7 @@ async function handleSupport(request, env, url, json) {
       return json({ contact: row ? JSON.parse(row.value) : {} })
     }
     if (request.method === 'PUT') {
-      if (!isAdmin(request, env)) return adminRequired()
+      if (!(await isAdmin(request, env))) return adminRequired()
       const c = (await request.json().catch(() => null))?.contact
       if (!c || typeof c !== 'object') return json({ error: 'Coordonnées invalides' }, 400)
       const contact = { phone: text(c.phone, 30), whatsapp: text(c.whatsapp, 30), email: text(c.email, 120), hours: text(c.hours, 200), note: text(c.note, 500) }
@@ -852,12 +884,12 @@ async function handleSupport(request, env, url, json) {
   if (request.method === 'GET' && id) {
     const row = await env.DB.prepare('SELECT * FROM tickets WHERE id = ?').bind(id).first()
     if (!row) return json({ error: 'Signalement introuvable' }, 404)
-    const admin = isAdmin(request, env)
+    const admin = await isAdmin(request, env)
     if (!admin && (request.headers.get('X-Ticket-Token') ?? '') !== row.token) return json({ error: 'Accès refusé' }, 403)
     return json({ ticket: ticketView(row, admin) })
   }
 
-  if (!isAdmin(request, env)) return adminRequired()
+  if (!(await isAdmin(request, env))) return adminRequired()
 
   if (request.method === 'GET') {
     const { results } = await env.DB.prepare('SELECT * FROM tickets ORDER BY created_at DESC LIMIT 500').all()
@@ -909,7 +941,7 @@ async function handlePayment(request, env, url, json) {
   }
   if (!env.ADMIN_CODE) return json({ error: "Le code administrateur n'est pas encore configuré (secret ADMIN_CODE chez Cloudflare)." }, 503)
   if (await tooManyFailures(request, env)) return json({ error: TOO_MANY }, 429)
-  if (!isAdmin(request, env)) {
+  if (!(await isAdmin(request, env))) {
     await recordFailure(request, env)
     return json({ error: 'Code administrateur incorrect' }, 401)
   }
@@ -956,4 +988,271 @@ async function handlePayment(request, env, url, json) {
     .bind(status, JSON.stringify(m), Date.now(), id, row.rev).run()
   if (!res.meta?.changes) return json({ error: 'La mission a été modifiée entre-temps, réessayez' }, 409)
   return json({ ok: true, rev: row.rev + 1 })
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Comptes de connexion : chacun se connecte avec son numéro de téléphone ivoirien et son mot de passe.
+ *
+ *  POST /auth/register  { name, phone, password }            crée un compte patient → { token, user }
+ *  POST /auth/activate  { kind: 'agent' | 'admin', code, name, phone, password }
+ *                        agent : code personnel remis par l'administration (Admin → Agents), utilisable une seule fois ;
+ *                        admin : code ADMIN_CODE (sert aussi à retrouver l'accès si l'administratrice oublie son mot de passe)
+ *  POST /auth/login     { phone, password }                   → { token, user }
+ *  GET  /auth/me        (Authorization: Bearer <token>)       → { user }
+ *  PUT  /auth/me        { name?, profile? }                   met à jour le nom et l'adresse du compte
+ *  PUT  /auth/password  { current, password }                 change le mot de passe (les autres appareils sont déconnectés)
+ *  POST /auth/logout                                           ferme la session de cet appareil
+ *  GET  /auth/missions                                         commandes du patient connecté (pour les retrouver sur un autre téléphone)
+ *
+ *  GET  /users          liste des comptes — administration
+ *  PUT  /users/:id      { active?: boolean, resetPassword?: true } désactive / réactive un compte ou donne un mot de passe
+ *                        provisoire (montré une seule fois) — administration
+ *
+ * La session (« pcs_… ») s'envoie aussi à la place d'un code dans X-Agent-Code / X-Admin-Code : les écrans
+ * Agent et Admin existants fonctionnent sans autre changement. Mots de passe : PBKDF2-SHA256, 100 000 tours.
+ * ---------------------------------------------------------------------------------------------- */
+const SESSION_DAYS = 180
+const PASSWORD_MIN = 6
+const REGISTER_PER_IP_HOUR = 5
+const PBKDF2_ROUNDS = 100_000
+
+const isSessionToken = (v) => typeof v === 'string' && /^pcs_[A-Za-z0-9_-]{30,80}$/.test(v)
+
+function bearerToken(request) {
+  const h = request.headers.get('Authorization') ?? ''
+  const t = h.startsWith('Bearer ') ? h.slice(7).trim() : ''
+  return isSessionToken(t) ? t : ''
+}
+
+/** Numéro ivoirien (10 chiffres) sans espaces ni indicatif, ou '' s'il n'est pas valide. */
+function normalizePhone(input) {
+  let d = String(input ?? '').replace(/[^\d+]/g, '')
+  if (d.startsWith('+225')) d = d.slice(4)
+  else if (d.startsWith('00225')) d = d.slice(5)
+  else if (d.startsWith('225') && d.length === 13) d = d.slice(3)
+  return /^(01|05|07|21|25|27)\d{8}$/.test(d) ? d : ''
+}
+
+const b64u = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+const fromB64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
+
+async function pbkdf2(password, salt, rounds) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits'])
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: rounds }, key, 256))
+}
+
+async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16))
+  return `pbkdf2$${PBKDF2_ROUNDS}$${b64u(salt)}$${b64u(await pbkdf2(password, salt, PBKDF2_ROUNDS))}`
+}
+
+async function checkPassword(password, stored) {
+  const [kind, rounds, salt, hash] = String(stored ?? '').split('$')
+  if (kind !== 'pbkdf2' || !salt || !hash) return false
+  const got = b64u(await pbkdf2(password, fromB64u(salt), Number(rounds)))
+  // Comparaison à durée constante.
+  let diff = got.length ^ hash.length
+  for (let i = 0; i < Math.min(got.length, hash.length); i++) diff |= got.charCodeAt(i) ^ hash.charCodeAt(i)
+  return diff === 0
+}
+
+function userView(row) {
+  const profile = row.profile ? JSON.parse(row.profile) : {}
+  return {
+    id: row.id, name: row.name, phone: row.phone, role: row.role, ...(row.agent_id ? { agentId: row.agent_id } : {}),
+    active: !!row.active, profile, createdAt: new Date(row.created_at).toISOString(),
+  }
+}
+
+/** Compte derrière une session valide (null si expirée, compte désactivé ou code agent retiré par l'administration). */
+async function sessionUser(env, token) {
+  if (!env.DB || !isSessionToken(token)) return null
+  await ensureSchema(env.DB)
+  const row = await env.DB.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1')
+    .bind(await sha256(token), Date.now()).first()
+  if (!row) return null
+  if (row.role === 'agent') {
+    const code = await env.DB.prepare('SELECT active FROM codes WHERE agent_id = ?').bind(row.agent_id).first()
+    if (!code?.active) return null
+  }
+  return userView(row)
+}
+
+async function openSession(env, userId) {
+  const token = `pcs_${b64u(crypto.getRandomValues(new Uint8Array(32)))}`
+  const now = Date.now()
+  await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)').bind(await sha256(token), userId, now, now + SESSION_DAYS * 86_400_000).run()
+  // Ménage : sessions expirées.
+  await env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now).run()
+  return token
+}
+
+function readCredentials(body) {
+  const phone = normalizePhone(body?.phone)
+  const password = typeof body?.password === 'string' ? body.password : ''
+  const name = text(body?.name, 80)
+  if (!phone) return { error: 'Numéro de téléphone invalide : 10 chiffres commençant par 01, 05, 07, 21, 25 ou 27.' }
+  if (password.length < PASSWORD_MIN) return { error: `Le mot de passe doit contenir au moins ${PASSWORD_MIN} caractères.` }
+  if (password.length > 200) return { error: 'Mot de passe trop long.' }
+  return { phone, password, name }
+}
+
+const PHONE_TAKEN = 'Ce numéro a déjà un compte PHARMA CI. Connectez-vous (ou « Mot de passe oublié ? »).'
+
+async function handleAuth(request, env, url, json) {
+  if (!env.DB) return json({ error: "La base de données n'est pas encore activée (liaison D1 « DB »)." }, 503)
+  await ensureSchema(env.DB)
+  const action = url.pathname.split('/')[2] ?? ''
+  const method = request.method
+  const now = Date.now()
+
+  if (method === 'POST' && action === 'register') {
+    if ((await hit(env.DB, `compte:${clientIp(request)}`, 3600_000)) > REGISTER_PER_IP_HOUR) {
+      return json({ error: 'Trop de comptes créés depuis cet appareil. Réessayez dans une heure.' }, 429)
+    }
+    const c = readCredentials(await request.json().catch(() => null))
+    if (c.error) return json({ error: c.error }, 400)
+    if (c.name.length < 2) return json({ error: 'Indiquez votre nom.' }, 400)
+    const id = `us-${randomCode().toLowerCase()}`
+    const res = await env.DB.prepare("INSERT OR IGNORE INTO users (id, phone, name, role, pass, profile, active, created_at, updated_at) VALUES (?, ?, ?, 'patient', ?, '{}', 1, ?, ?)")
+      .bind(id, c.phone, c.name, await hashPassword(c.password), now, now).run()
+    if (!res.meta?.changes) return json({ error: PHONE_TAKEN }, 409)
+    const row = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first()
+    return json({ token: await openSession(env, id), user: userView(row) })
+  }
+
+  if (method === 'POST' && action === 'activate') {
+    if (await tooManyFailures(request, env)) return json({ error: TOO_MANY }, 429)
+    const body = await request.json().catch(() => null)
+    const c = readCredentials(body)
+    if (c.error) return json({ error: c.error }, 400)
+    const code = text(body?.code, 100)
+    const kind = body?.kind === 'admin' ? 'admin' : 'agent'
+    let agent = null
+    if (kind === 'admin') {
+      if (!env.ADMIN_CODE) return json({ error: "Le code administrateur n'est pas encore configuré (secret ADMIN_CODE chez Cloudflare)." }, 503)
+      if (code !== env.ADMIN_CODE) {
+        await recordFailure(request, env)
+        return json({ error: 'Code administrateur incorrect' }, 401)
+      }
+    } else {
+      agent = await env.DB.prepare('SELECT agent_id, name FROM codes WHERE code_hash = ? AND active = 1').bind(await sha256(code)).first()
+      if (!agent) {
+        await recordFailure(request, env)
+        return json({ error: "Code d'activation incorrect, déjà utilisé ou désactivé. Demandez un nouveau code à l'administration PHARMA CI." }, 401)
+      }
+    }
+    const pass = await hashPassword(c.password)
+    const existing = await env.DB.prepare('SELECT * FROM users WHERE phone = ?').bind(c.phone).first()
+    let id = existing?.id
+    if (existing) {
+      // Un compte existe déjà pour ce numéro (par ex. compte patient) : il devient agent / administrateur.
+      // Pour un agent, il faut le mot de passe de ce compte ; le code ADMIN_CODE permet aussi de redéfinir le mot de passe.
+      if (kind === 'agent' && !(await checkPassword(c.password, existing.pass))) {
+        await recordFailure(request, env)
+        return json({ error: 'Ce numéro a déjà un compte : saisissez le mot de passe de ce compte pour le transformer en compte agent.' }, 409)
+      }
+      if (kind === 'agent' && existing.role === 'admin') return json({ error: 'Ce numéro est celui d’un compte administrateur.' }, 409)
+      await env.DB.prepare('UPDATE users SET role = ?, agent_id = ?, name = ?, pass = ?, active = 1, updated_at = ? WHERE id = ?')
+        .bind(kind, agent?.agent_id ?? null, c.name || existing.name, pass, now, id).run()
+      if (kind === 'admin') await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id).run()
+    } else {
+      id = `us-${randomCode().toLowerCase()}`
+      await env.DB.prepare("INSERT INTO users (id, phone, name, role, agent_id, pass, profile, active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, '{}', 1, ?, ?)")
+        .bind(id, c.phone, c.name || agent?.name || 'Administration', kind, agent?.agent_id ?? null, pass, now, now).run()
+    }
+    // Le code d'activation d'un agent ne sert qu'une fois (l'agent reste actif tant que l'administration ne le retire pas).
+    if (agent) await env.DB.prepare('UPDATE codes SET code_hash = ? WHERE agent_id = ?').bind(await sha256(`utilise:${crypto.randomUUID()}`), agent.agent_id).run()
+    const row = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first()
+    return json({ token: await openSession(env, id), user: userView(row) })
+  }
+
+  if (method === 'POST' && action === 'login') {
+    if (await tooManyFailures(request, env)) return json({ error: TOO_MANY }, 429)
+    const body = await request.json().catch(() => null)
+    const phone = normalizePhone(body?.phone)
+    const password = typeof body?.password === 'string' ? body.password : ''
+    const row = phone ? await env.DB.prepare('SELECT * FROM users WHERE phone = ?').bind(phone).first() : null
+    if (!row || !(await checkPassword(password, row.pass))) {
+      await recordFailure(request, env)
+      return json({ error: 'Numéro ou mot de passe incorrect.' }, 401)
+    }
+    if (!row.active) return json({ error: 'Ce compte a été désactivé. Contactez le support PHARMA CI.' }, 403)
+    if (row.role === 'agent') {
+      const code = await env.DB.prepare('SELECT active FROM codes WHERE agent_id = ?').bind(row.agent_id).first()
+      if (!code?.active) return json({ error: "Votre accès agent a été retiré par l'administration PHARMA CI." }, 403)
+    }
+    return json({ token: await openSession(env, row.id), user: userView(row) })
+  }
+
+  // Les autres actions demandent une session.
+  const token = bearerToken(request)
+  const user = token ? await sessionUser(env, token) : null
+  if (!user) return json({ error: 'Session expirée : reconnectez-vous.' }, 401)
+
+  if (action === 'me' && method === 'GET') return json({ user })
+  if (action === 'me' && method === 'PUT') {
+    const body = await request.json().catch(() => null)
+    const name = text(body?.name, 80) || user.name
+    const p = body?.profile && typeof body.profile === 'object' ? body.profile : user.profile
+    const profile = { address: text(p.address, 300), commune: text(p.commune, 80) }
+    await env.DB.prepare('UPDATE users SET name = ?, profile = ?, updated_at = ? WHERE id = ?').bind(name, JSON.stringify(profile), now, user.id).run()
+    return json({ user: { ...user, name, profile } })
+  }
+  if (action === 'password' && method === 'PUT') {
+    const body = await request.json().catch(() => null)
+    const row = await env.DB.prepare('SELECT pass FROM users WHERE id = ?').bind(user.id).first()
+    if (!(await checkPassword(typeof body?.current === 'string' ? body.current : '', row.pass))) {
+      await recordFailure(request, env)
+      return json({ error: 'Mot de passe actuel incorrect.' }, 401)
+    }
+    const next = typeof body?.password === 'string' ? body.password : ''
+    if (next.length < PASSWORD_MIN || next.length > 200) return json({ error: `Le mot de passe doit contenir au moins ${PASSWORD_MIN} caractères.` }, 400)
+    await env.DB.prepare('UPDATE users SET pass = ?, updated_at = ? WHERE id = ?').bind(await hashPassword(next), now, user.id).run()
+    await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').bind(user.id, await sha256(token)).run()
+    return json({ ok: true })
+  }
+  if (action === 'logout' && method === 'POST') {
+    await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run()
+    return json({ ok: true })
+  }
+  if (action === 'missions' && method === 'GET') {
+    const { results } = await env.DB.prepare('SELECT rev, status, token, otp, data FROM missions WHERE json_extract(data, \'$.ownerId\') = ? ORDER BY created_at DESC LIMIT 100').bind(user.id).all()
+    return json({ missions: results.map((r) => ({ ...view(r, true), token: r.token })) })
+  }
+  return json({ error: 'Méthode non autorisée' }, 405)
+}
+
+async function handleUsers(request, env, url, json) {
+  if (!env.DB) return json({ error: "La base de données n'est pas encore activée (liaison D1 « DB »)." }, 503)
+  if (await tooManyFailures(request, env)) return json({ error: TOO_MANY }, 429)
+  if (!(await isAdmin(request, env))) {
+    if (request.headers.get('X-Admin-Code')) await recordFailure(request, env)
+    return json({ error: 'Réservé à l’administration' }, 401)
+  }
+  await ensureSchema(env.DB)
+  const id = decodeURIComponent(url.pathname.split('/')[2] ?? '')
+  if (request.method === 'GET' && !id) {
+    const { results } = await env.DB.prepare('SELECT * FROM users ORDER BY created_at DESC LIMIT 1000').all()
+    return json({ users: results.map(userView) })
+  }
+  if (request.method === 'PUT' && id) {
+    const row = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first()
+    if (!row) return json({ error: 'Compte introuvable' }, 404)
+    const body = await request.json().catch(() => null)
+    const now = Date.now()
+    let temporary
+    if (typeof body?.active === 'boolean') {
+      await env.DB.prepare('UPDATE users SET active = ?, updated_at = ? WHERE id = ?').bind(body.active ? 1 : 0, now, id).run()
+      if (!body.active) await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id).run()
+    }
+    if (body?.resetPassword) {
+      temporary = randomCode().slice(0, 8)
+      await env.DB.prepare('UPDATE users SET pass = ?, updated_at = ? WHERE id = ?').bind(await hashPassword(temporary), now, id).run()
+      await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id).run()
+    }
+    const fresh = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first()
+    return json({ user: userView(fresh), ...(temporary ? { temporaryPassword: temporary } : {}) })
+  }
+  return json({ error: 'Méthode non autorisée' }, 405)
 }

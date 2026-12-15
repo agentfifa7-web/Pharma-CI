@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Bell, Bike, ChevronRight, Download, Eye, KeyRound, LayoutDashboard, Loader2, LocateFixed, Lock, MapPin, Save, Shield, ShieldCheck, Trash2, User, Users,
@@ -9,6 +9,8 @@ import { useLocate } from '../../lib/usePharmacies'
 import { dateTimeFr } from '../../lib/format'
 import { INSURANCES } from '../../data/insurances'
 import { downloadText } from '../../data/statusUi'
+import AccountCard from '../../components/AccountCard'
+import { saveMe } from '../../lib/auth'
 
 export default function Profile() {
   const user = useStore((s) => s.user)
@@ -25,10 +27,16 @@ export default function Profile() {
   const missions = useStore((s) => s.missions)
   const notifications = useStore((s) => s.notifications)
   const resetDemo = useStore((s) => s.resetDemo)
+  const account = useStore((s) => s.account)
+  const setAccountUser = useStore((s) => s.setAccountUser)
+  const signOut = useStore((s) => s.signOut)
+  const patientAccount = account?.user.role === 'patient' ? account : undefined
   const { locate, loading } = useLocate()
 
   const [form, setForm] = useState(() => toForm(user))
   const [saved, setSaved] = useState(false)
+  // Connexion à un compte (ou profil mis à jour) : le formulaire reprend les informations du compte.
+  useEffect(() => setForm(toForm(user)), [user])
   const initial = toForm(user)
   const dirty = form.name !== initial.name || form.phone !== initial.phone || form.address !== initial.address || form.commune !== initial.commune
   const incomplete = !initial.name || !user.phone.trim() || !user.address.trim()
@@ -46,7 +54,13 @@ export default function Profile() {
     // Le profil « Moi » du dossier familial suit le nom du compte tant qu'il n'a pas été personnalisé.
     const self = profiles.find((p) => p.relation === 'moi')
     if (self && (self.name === 'Moi' || self.name === user.name)) updateProfile(self.id, { name })
-    setUser({ name, phone: form.phone.trim(), address: form.address.trim(), commune: form.commune.trim() })
+    setUser({ name, phone: patientAccount ? user.phone : form.phone.trim(), address: form.address.trim(), commune: form.commune.trim() })
+    // Compte connecté : le nom et l'adresse sont aussi enregistrés sur le compte (retrouvés sur un autre téléphone).
+    if (patientAccount) {
+      void saveMe(patientAccount.token, name, { address: form.address.trim(), commune: form.commune.trim() }).then((r) => {
+        if (r.ok) setAccountUser(r.user)
+      })
+    }
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
   }
@@ -66,6 +80,7 @@ export default function Profile() {
 
   const wipe = () => {
     if (!window.confirm('Supprimer toutes vos données de cet appareil ? Cette action est irréversible (démo : l\'application revient à son état initial).')) return
+    void signOut()
     resetDemo()
     const u = useStore.getState().user
     setForm(toForm(u))
@@ -74,6 +89,20 @@ export default function Profile() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title="Profil & paramètres" subtitle="Vos informations, préférences et confidentialité." icon={<User size={22} />} />
+
+      <Section title="Mon compte">
+        {account ? (
+          <AccountCard />
+        ) : (
+          <Card className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1 text-sm">
+              <p className="font-bold">Vous n'êtes pas connecté</p>
+              <p className="text-slate-500">Créez votre compte avec votre numéro de téléphone : vos commandes vous suivent sur tous vos téléphones.</p>
+            </div>
+            <Link to="/connexion" className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-600">Se connecter / Créer un compte</Link>
+          </Card>
+        )}
+      </Section>
 
       <Section title="Mes informations">
         <Card>
@@ -84,7 +113,7 @@ export default function Profile() {
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             <Input label="Nom complet" value={form.name} placeholder="Prénom et nom" onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            <Input label="Téléphone" type="tel" inputMode="tel" value={form.phone} placeholder="Votre numéro" onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            <Input label={patientAccount ? 'Téléphone (numéro du compte)' : 'Téléphone'} type="tel" inputMode="tel" value={form.phone} placeholder="Votre numéro" disabled={!!patientAccount} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
             <Input label="Adresse de livraison" value={form.address} placeholder="Quartier, rue, repère…" onChange={(e) => setForm({ ...form, address: e.target.value })} className="sm:col-span-2" />
             <Input label="Commune" value={form.commune} placeholder="Votre commune" onChange={(e) => setForm({ ...form, commune: e.target.value })} />
           </div>
