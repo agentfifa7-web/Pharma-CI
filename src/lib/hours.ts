@@ -24,6 +24,22 @@ export function gardeWeekIndex(now = new Date()) {
 
 const covers = (p: { start: string; end: string }, now: Date) => now >= new Date(p.start) && now < new Date(p.end)
 
+/** Délai pendant lequel la dernière liste publiée reste affichée si la nouvelle n'est pas encore synchronisée. */
+const STALE_GRACE_MS = 3 * 86400000
+
+/**
+ * Vrai quand la semaine de garde publiée est terminée mais que la nouvelle liste n'est pas encore arrivée
+ * (la synchronisation quotidienne passe parfois plusieurs heures après le changement du samedi 8 h).
+ * On continue alors d'afficher la dernière liste connue, signalée comme telle, plutôt qu'une liste vide.
+ */
+export function gardeStale(now = new Date()) {
+  if (PHARMACY_META.gardes?.some((w) => covers(w, now))) return false
+  const g = PHARMACY_META.garde
+  if (!g) return false
+  const end = new Date(g.end).getTime()
+  return now.getTime() >= end && now.getTime() < end + STALE_GRACE_MS
+}
+
 export function gardePeriod(now = new Date()) {
   const week = PHARMACY_META.gardes?.find((w) => covers(w, now))
   if (week) return { start: new Date(week.start), end: new Date(week.end) }
@@ -38,7 +54,10 @@ export function gardePeriod(now = new Date()) {
 
 /** Semaine de garde de la pharmacie qui couvre `now` (tour officiel du mois, sinon période publiée). */
 export function gardeOf(p: Pharmacy, now = new Date()) {
-  return p.gardes?.find((g) => covers(g, now)) ?? (p.garde && covers(p.garde, now) ? p.garde : undefined)
+  const week = p.gardes?.find((g) => covers(g, now)) ?? (p.garde && covers(p.garde, now) ? p.garde : undefined)
+  if (week) return week
+  // Nouvelle liste pas encore synchronisée : dernière liste publiée (les pharmacies du tour officiel du mois ont déjà été traitées).
+  return p.garde && gardeStale(now) ? p.garde : undefined
 }
 
 export function isOnGarde(p: Pharmacy, now = new Date()) {
@@ -58,6 +77,7 @@ export function openInfo(p: Pharmacy, now = new Date()): OpenInfo {
 
 function scheduleInfo(p: Pharmacy, now: Date): OpenInfo {
   const garde = gardeOf(p, now)
+  if (garde && gardeStale(now)) return { state: 'open', label: 'De garde', detail: 'Liste de la semaine passée, mise à jour en cours : appelez avant de vous déplacer' }
   if (garde || isOnGarde(p, now)) return { state: 'open', label: 'De garde', detail: garde ? `Garde jusqu'au ${new Date(garde.end).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}` : 'Ouverte 24h/24 cette semaine' }
   const day = now.getDay()
   const minutes = now.getHours() * 60 + now.getMinutes()

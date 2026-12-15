@@ -4,7 +4,7 @@ import { ArrowLeft, Star } from 'lucide-react'
 import type { CmuStatus, OpenState, PriceLevel } from '../types'
 import { PHARMACY_META } from '../data/pharmacyMeta'
 import { PHARMACIES } from '../data/pharmacies'
-import { gardePeriod, isOnGarde } from '../lib/hours'
+import { gardePeriod, gardeStale, isOnGarde } from '../lib/hours'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -250,7 +250,7 @@ export function DemoBanner() {
       </div>
     )
   }
-  const title = current.length ? `🚨 Pharmacies de garde${until ? ` jusqu'au ${until}` : ''}` : '🚨 Dernière liste de garde publiée'
+  const title = current.length && !gardeStale(now) ? `🚨 Pharmacies de garde${until ? ` jusqu'au ${until}` : ''}` : '🚨 Dernière liste de garde publiée (mise à jour en cours, appelez avant de vous déplacer)'
   const items = list.map((p) => `${p.name} (${p.commune === p.city ? p.city : `${p.commune}, ${p.city}`})${p.phone ? ` · ${p.phone}` : ''}`)
   const text = `${title} : ${items.join('   •   ')}   •   `
   return (
