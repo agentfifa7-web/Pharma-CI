@@ -131,6 +131,10 @@ type State = {
   /** Envoie le profil d'un agent au service (code agent requis). */
   pushAgent: (id: string) => Promise<boolean>
   removeAgent: (id: string) => Promise<boolean>
+  /** Code personnel : ce téléphone devient le profil de l'agent créé par l'administration. */
+  bindAgentIdentity: (agentId: string, name: string) => void
+  /** Retire les missions « à prendre » que le service ne propose plus à cet agent (prises par un autre agent). */
+  pruneOffers: (visibleIds: string[]) => void
 
   // Traitements
   addTreatment: (t: Omit<Treatment, 'id' | 'takenLog'>) => void
@@ -440,7 +444,8 @@ export const useStore = create<State>()(
 
         applyRemoteMission: (remote) => {
           const local = get().missions.find((x) => x.id === remote.id)
-          if (local && (remote.rev ?? 0) <= (local.rev ?? 0)) return
+          // Même version mais copie masquée sur ce téléphone : la mission acceptée arrive avec les informations du patient.
+          if (local && (remote.rev ?? 0) <= (local.rev ?? 0) && !(local.masked && !remote.masked)) return
           const merged: Mission = { ...remote, remote: true, syncPending: false, token: local?.token, otp: remote.otp ?? local?.otp ?? '' }
           set((s) => ({ missions: local ? s.missions.map((x) => (x.id === remote.id ? merged : x)) : [merged, ...s.missions] }))
           if (merged.token) {
@@ -548,6 +553,21 @@ export const useStore = create<State>()(
           if (ok) patchAgent(id, () => ({ lastSeen: now() }))
           return ok
         },
+        bindAgentIdentity: (agentId, name) =>
+          set((s) => {
+            if (s.currentAgentId === agentId && s.agents.some((a) => a.id === agentId)) return {}
+            const old = s.agents.find((a) => a.id === s.currentAgentId)
+            const base: Agent = old
+              ? { ...old, id: agentId, name: old.name || name }
+              : { id: agentId, name, phone: '', photo: '', zone: '', vehicle: 'moto', position: ABIDJAN, available: true, activeMissions: 0, rating: 0, completed: 0, earnings: 0 }
+            return {
+              agents: [...s.agents.filter((a) => a.id !== agentId && a.id !== s.currentAgentId), base],
+              currentAgentId: agentId,
+              missions: old ? s.missions.map((m) => (m.agentId === old.id ? { ...m, agentId } : m)) : s.missions,
+            }
+          }),
+        pruneOffers: (visibleIds) =>
+          set((s) => ({ missions: s.missions.filter((m) => !(m.remote && !m.token && m.status === 'payee' && !visibleIds.includes(m.id))) })),
         removeAgent: async (id) => {
           const code = get().agentCode
           if (code && !(await deleteAgent(id, code))) return false

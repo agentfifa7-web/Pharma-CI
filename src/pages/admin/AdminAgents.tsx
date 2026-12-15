@@ -3,6 +3,7 @@ import { useStore } from '../../store/useStore'
 import { VEHICLE_LABEL } from '../../data/agents'
 import { dateTimeFr, fcfa } from '../../lib/format'
 import ServiceAccess from '../../components/ServiceAccess'
+import AgentCodes from '../../components/AgentCodes'
 import { EmptyState, PageHeader, Stat, cx } from '../../components/ui'
 import { DataTable, Td } from './adminKit'
 
@@ -14,7 +15,7 @@ export default function AdminAgents() {
   const removeAgent = useStore((s) => s.removeAgent)
 
   const remove = async (id: string, name: string) => {
-    if (!window.confirm(`Retirer ${name} de la liste ? S'il ouvre encore l'application avec le code agent, il réapparaîtra. Pour bloquer tous les anciens accès, changez le code agent chez Cloudflare.`)) return
+    if (!window.confirm(`Retirer ${name} ? Son code personnel sera aussi désactivé : il ne verra plus aucune mission.`)) return
     if (!(await removeAgent(id))) window.alert("Le service n'a pas pu retirer cet agent. Vérifiez la connexion puis réessayez.")
   }
 
@@ -28,6 +29,7 @@ export default function AdminAgents() {
       <PageHeader title="Agents PHARMA CI" subtitle="Agents enregistrés, disponibilités et dernières connexions" icon={<Bike />} />
 
       <ServiceAccess />
+      <AgentCodes />
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Disponibles" value={<>{available}<span className="text-base text-slate-400">/{agents.length}</span></>} icon={<Bike size={20} />} />
@@ -37,7 +39,7 @@ export default function AdminAgents() {
       </div>
 
       {agents.length === 0 ? (
-        <EmptyState icon={<Bike size={26} />} title="Aucun agent enregistré" text="Chaque agent ouvre www.pharma-ci.org/agent sur son téléphone, saisit le code agent puis son nom et son téléphone : il apparaît ici." />
+        <EmptyState icon={<Bike size={26} />} title="Aucun agent enregistré" text="Créez un code personnel ci-dessus, puis l'agent ouvre www.pharma-ci.org/agent sur son téléphone, saisit son code, son nom et son téléphone : il apparaît ici." />
       ) : (
       <DataTable head={['Agent', 'Zone', 'Moyen', 'Missions actives', 'Note', 'Réalisées', 'Gains', 'Dernière connexion', 'Disponibilité', '']} className="mb-6">
         {agents.map((a) => (

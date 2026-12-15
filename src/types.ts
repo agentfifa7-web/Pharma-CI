@@ -174,7 +174,12 @@ export type Mission = {
   agentPhone?: string
   /** Copie de l'ordonnance utile à l'agent (lignes et photos). */
   prescription?: Pick<Prescription, 'id' | 'lines' | 'previews' | 'fileNames'>
+  /** Mission pas encore acceptée vue par un agent : nom, téléphone, adresse et photos du patient masqués. */
+  masked?: boolean
 }
+
+/** Code personnel d'un agent (liste de l'administration ; le code lui-même n'est montré qu'à sa création). */
+export type AgentAccessCode = { agentId: string; name: string; active: boolean; createdAt: string; revokedAt?: string }
 
 export type Rating = {
   agent: { ponctualite: number; courtoisie: number; respect: number }
