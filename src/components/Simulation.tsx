@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import { useStore } from '../store/useStore'
 import { SYNC_EVERY_MS, syncOnce } from '../lib/syncEngine'
 
+const HIDDEN_SYNC_MS = 60_000
+
 /**
  * Moteur de l'application : synchronise les missions partagées (patient ↔ agent) et, pour les missions de
  * démonstration enregistrées sur cet appareil seulement, affecte automatiquement un agent de test et fait
@@ -14,9 +16,13 @@ export default function Simulation() {
 
   useEffect(() => {
     let running = false
+    let last = 0
     const tick = () => {
-      if (running || document.hidden) return
+      // Application en arrière-plan : on vérifie quand même une fois par minute, pour prévenir
+      // le patient (commande prête, agent en route) ou l'agent (nouvelle mission) par notification.
+      if (running || (document.hidden && Date.now() - last < HIDDEN_SYNC_MS)) return
       running = true
+      last = Date.now()
       void syncOnce().finally(() => (running = false))
     }
     tick()

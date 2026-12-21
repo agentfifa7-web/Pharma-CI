@@ -236,6 +236,7 @@ function ContactPatient({ mission }: { mission: Mission }) {
   // Numéro ivoirien à 10 chiffres sans indicatif : ajouter 225 pour WhatsApp.
   const intl = phone.startsWith('+') ? phone.slice(1) : phone.startsWith('00') ? phone.slice(2) : phone.length === 10 ? `225${phone}` : phone
   const text = encodeURIComponent(`Bonjour, je suis l'agent PHARMA CI chargé de votre mission ${mission.id}. `)
+  const quick = quickMessages(mission)
   return (
     <div className="mt-3">
       <p className="text-sm font-semibold">📞 {mission.patientPhone}</p>
@@ -245,8 +246,34 @@ function ContactPatient({ mission }: { mission: Mission }) {
         <a href={`sms:${phone}?body=${text}`} className="flex flex-col items-center gap-1 rounded-xl border border-slate-200 py-2 text-xs font-semibold hover:bg-slate-50"><MessageCircle size={16} />SMS</a>
       </div>
       <p className="mt-1.5 text-xs text-slate-500">En cas de souci (médicament indisponible, prix, adresse), appelez le patient pour lui présenter la situation.</p>
+      {quick.length > 0 && (
+        <div className="mt-3 rounded-xl bg-[#25D366]/10 p-3">
+          <p className="text-xs font-bold text-emerald-800">Prévenir le patient sur WhatsApp (message prêt, gratuit)</p>
+          <div className="mt-2 space-y-1.5">
+            {quick.map((q) => (
+              <a key={q.label} href={`https://wa.me/${intl}?text=${encodeURIComponent(q.text)}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-emerald-800 shadow-sm hover:bg-emerald-50">
+                <MessageCircle size={14} className="shrink-0 text-[#25D366]" />{q.label}
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
+}
+
+/** Messages WhatsApp prêts à envoyer selon l'étape de la mission (le patient reçoit aussi une notification de l'application). */
+function quickMessages(m: Mission): { label: string; text: string }[] {
+  const hello = `Bonjour, ici l'agent PHARMA CI de votre commande ${m.id}.`
+  const follow = `Suivez-la ici : https://www.pharma-ci.org/missions/${m.id}`
+  const list: { label: string; text: string }[] = []
+  if (m.status === 'agent_affecte' || m.status === 'en_pharmacie') {
+    list.push({ label: '🔎 Médicament indisponible : je cherche ailleurs', text: `${hello} Un de vos médicaments n'est pas disponible dans cette pharmacie. Je le cherche dans une autre pharmacie et je vous préviens dès que je l'ai trouvé. Aucun médicament ne sera remplacé sans l'avis d'un professionnel.` })
+    list.push({ label: '✅ Médicament trouvé', text: `${hello} Bonne nouvelle : votre médicament est disponible, je l'achète maintenant. ${follow}` })
+  }
+  if (m.status === 'achat_effectue') list.push({ label: '🧾 Votre commande est prête', text: `${hello} Vos médicaments sont achetés, avec la facture originale. Je pars bientôt vous les livrer. ${follow}` })
+  if (m.status === 'en_route') list.push({ label: '🛵 Je suis en route', text: `${hello} Je suis en route avec vos médicaments${m.eta ? ` (environ ${m.eta} min)` : ''}. Préparez votre code de livraison à 4 chiffres. ${follow}` })
+  return list
 }
 
 function ActionCard({ step, title, icon, children }: { step: string; title: string; icon: React.ReactNode; children: React.ReactNode }) {
@@ -400,10 +427,21 @@ const UNAVAILABLE_OPTIONS = [
 
 function UnavailablePanel({ mission, onRepick }: { mission: Mission; onRepick: () => void }) {
   const reportUnavailable = useStore((s) => s.reportUnavailable)
+  const reportFound = useStore((s) => s.reportFound)
   const [open, setOpen] = useState(false)
   const [option, setOption] = useState<(typeof UNAVAILABLE_OPTIONS)[number]['id']>('autre_pharmacie')
   const [note, setNote] = useState('')
   const [sent, setSent] = useState('')
+
+  // Un médicament a été signalé indisponible (et pas encore retrouvé) : l'agent peut annoncer qu'il l'a trouvé.
+  const lastUnavailable = mission.timeline.map((e) => e.label).findLastIndex((l) => l.startsWith('Médicament indisponible'))
+  const lastFound = mission.timeline.map((e) => e.label).findLastIndex((l) => l.startsWith('Bonne nouvelle'))
+  const reported = lastUnavailable >= 0 && lastFound < lastUnavailable
+  const found = () => {
+    reportFound(mission.id, note.trim())
+    setSent('Médicament trouvé — le patient est prévenu')
+    setNote('')
+  }
 
   const send = () => {
     if (option === 'annuler' && !window.confirm('Annuler la mission ? L\'ordonnance du patient sera déverrouillée.')) return
@@ -425,6 +463,9 @@ function UnavailablePanel({ mission, onRepick }: { mission: Mission; onRepick: (
         <b>Remplacement d'un médicament prescrit interdit</b> sans avis du prescripteur ou du pharmacien.
       </Notice>
       {sent && <p className="mt-2 flex items-center gap-1 text-xs font-semibold text-brand-700"><ClipboardCheck size={14} /> Signalement envoyé : {sent}</p>}
+      {reported && (
+        <Button variant="soft" className="mt-3 w-full" onClick={found}><CheckCircle2 size={16} /> Médicament trouvé : prévenir le patient</Button>
+      )}
       {open && (
         <div className="mt-3">
           <div className="grid grid-cols-2 gap-2">

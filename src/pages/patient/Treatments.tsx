@@ -1,17 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Bell, BellRing, CalendarClock, Check, Info, Pill, Plus, Trash2, X } from 'lucide-react'
+import { CalendarClock, CalendarPlus, Check, Download, Info, Pill, Plus, Trash2, X } from 'lucide-react'
 import type { Treatment } from '../../types'
 import { useActiveProfile, useStore } from '../../store/useStore'
 import { Badge, Button, ButtonLink, Card, EmptyState, Input, Notice, PageHeader, Section, cx } from '../../components/ui'
 import { medNameOptions } from '../../data/assistant'
-
-const pad = (n: number) => String(n).padStart(2, '0')
-const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-const parseYmd = (s: string) => {
-  const [y, m, d] = s.split('-').map(Number)
-  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1)
-}
-const dayDiff = (from: string, to: string) => Math.round((parseYmd(to).getTime() - parseYmd(from).getTime()) / 86400000)
+import NotificationsCard from '../../components/NotificationsCard'
+import { dayDiff, parseYmd, pad, ymd } from '../../lib/treatments'
+import { downloadTreatmentIcs, googleCalendarUrl } from '../../lib/calendar'
 
 function treatmentInfo(t: Treatment, today: string) {
   const elapsed = dayDiff(t.startDate, today) // 0 = premier jour
@@ -22,8 +17,6 @@ function treatmentInfo(t: Treatment, today: string) {
   const taken = t.takenLog.length
   return { started, active, ended: elapsed >= t.durationDays, remaining, total, taken, pct: total ? Math.min(100, Math.round((taken / total) * 100)) : 0 }
 }
-
-type NotifPerm = NotificationPermission | 'unsupported'
 
 export default function Treatments() {
   const treatments = useStore((s) => s.treatments)
@@ -62,12 +55,7 @@ export default function Treatments() {
     setShowForm(false)
   }
 
-  // Notifications
-  const [perm, setPerm] = useState<NotifPerm>(() => (typeof Notification === 'undefined' ? 'unsupported' : Notification.permission))
-  const enableNotifications = async () => {
-    if (typeof Notification === 'undefined') return setPerm('unsupported')
-    setPerm(await Notification.requestPermission())
-  }
+  const [calendarFor, setCalendarFor] = useState<string>()
 
   const list = useMemo(() => treatments.map((t) => ({ t, info: treatmentInfo(t, today) })), [treatments, today])
   const todays = useMemo(
@@ -76,24 +64,6 @@ export default function Treatments() {
   )
   const doneToday = todays.filter((x) => x.t.takenLog.includes(x.slot)).length
   const ending = list.filter((x) => x.info.started && x.info.remaining <= 2)
-
-  // Rappels en page (tant que la page est ouverte)
-  const upcomingKey = todays.filter((x) => x.time > nowHm && !x.t.takenLog.includes(x.slot)).map((x) => `${x.t.id}|${x.time}|${x.t.medication}|${x.t.dose}`).join(';')
-  useEffect(() => {
-    if (perm !== 'granted' || !upcomingKey) return
-    const timers = upcomingKey.split(';').map((k) => {
-      const [, time, med, d] = k.split('|')
-      const [h, mi] = (time ?? '00:00').split(':').map(Number)
-      const at = new Date()
-      at.setHours(h ?? 0, mi ?? 0, 0, 0)
-      return setTimeout(() => {
-        try {
-          new Notification('PHARMA CI — rappel de traitement 💊', { body: `${med} : ${d} (${time})` })
-        } catch { /* navigateur sans notifications en page */ }
-      }, Math.max(0, at.getTime() - Date.now()))
-    })
-    return () => timers.forEach(clearTimeout)
-  }, [perm, upcomingKey])
 
   const profileName = (id: string) => profiles.find((p) => p.id === id)?.name ?? '—'
 
@@ -149,22 +119,10 @@ export default function Treatments() {
       )}
 
       {/* Notifications */}
-      <Card className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className={cx('grid h-11 w-11 shrink-0 place-items-center rounded-xl', perm === 'granted' ? 'bg-brand-50 text-brand-600' : 'bg-accent-50 text-accent-600')}>
-          {perm === 'granted' ? <BellRing size={20} /> : <Bell size={20} />}
-        </div>
-        <div className="min-w-0 flex-1 text-sm">
-          <p className="font-bold">{perm === 'granted' ? 'Notifications activées' : 'Rappels par notification'}</p>
-          <p className="text-slate-500">
-            {perm === 'unsupported'
-              ? 'Votre navigateur ne prend pas en charge les notifications.'
-              : perm === 'denied'
-                ? 'Notifications bloquées : autorisez-les dans les réglages du navigateur.'
-                : 'Les rappels du jour s\'affichent tant que cette page est ouverte. Les notifications push en arrière-plan nécessitent l\'application mobile.'}
-          </p>
-        </div>
-        {perm === 'default' && <Button variant="accent" onClick={enableNotifications}><Bell size={16} /> Activer les notifications</Button>}
-      </Card>
+      <NotificationsCard
+        className="mb-5"
+        text="Le téléphone vous prévient à chaque heure de prise tant que PHARMA CI est ouverte (même en arrière-plan). Pour un rappel même application fermée, ajoutez aussi le traitement à votre agenda (bouton « Agenda » sous chaque traitement)."
+      />
 
       {/* Aujourd'hui */}
       <Section title="Aujourd'hui" action={todays.length > 0 && <Badge tone={doneToday === todays.length ? 'green' : 'orange'}>{doneToday}/{todays.length} prises</Badge>}>
@@ -217,16 +175,42 @@ export default function Treatments() {
                   <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-500" style={{ width: `${info.pct}%` }} /></div>
                   <span className="shrink-0 text-xs font-semibold text-slate-500">{info.taken}/{info.total} prises</span>
                 </div>
-                <p className="mt-1.5 text-xs font-semibold">
+                <div className="mt-1.5 flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold">
                   {!info.started ? <span className="text-sky-600">Commence le {parseYmd(t.startDate).toLocaleDateString('fr-FR')}</span>
                     : info.ended ? <span className="text-slate-500">Durée enregistrée terminée</span>
                       : <span className="text-brand-700">{info.remaining} jour{info.remaining > 1 ? 's' : ''} restant{info.remaining > 1 ? 's' : ''}</span>}
                 </p>
+                {!info.ended && (
+                  <Button size="sm" variant="soft" onClick={() => setCalendarFor((id) => (id === t.id ? undefined : t.id))}><CalendarPlus size={14} /> Agenda</Button>
+                )}
+                </div>
+                {calendarFor === t.id && !info.ended && <CalendarPanel t={t} />}
               </Card>
             ))}
           </div>
         </Section>
       )}
+    </div>
+  )
+}
+
+/** Ajout du traitement à l'agenda du téléphone : le rappel sonne même quand PHARMA CI est fermée. */
+function CalendarPanel({ t }: { t: Treatment }) {
+  return (
+    <div className="mt-3 rounded-xl bg-slate-50 p-3 text-sm">
+      <p className="font-semibold">Rappel dans l'agenda du téléphone</p>
+      <p className="mt-0.5 text-xs text-slate-500">L'agenda sonne à chaque heure de prise, chaque jour du traitement, même sans internet et application fermée.</p>
+      <p className="mt-3 text-xs font-bold uppercase tracking-wide text-slate-400">Android (Google Agenda) : une heure à la fois</p>
+      <div className="mt-1.5 flex flex-wrap gap-2">
+        {t.times.map((time) => (
+          <a key={time} href={googleCalendarUrl(t, time)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold hover:bg-slate-100">
+            <CalendarPlus size={14} className="text-brand-600" /> {time}
+          </a>
+        ))}
+      </div>
+      <p className="mt-3 text-xs font-bold uppercase tracking-wide text-slate-400">iPhone ou autre agenda : toutes les heures d'un coup</p>
+      <Button size="sm" variant="outline" className="mt-1.5" onClick={() => downloadTreatmentIcs(t)}><Download size={14} /> Télécharger le rappel (.ics)</Button>
     </div>
   )
 }

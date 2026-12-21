@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AdminLayout, AgentLayout, PatientLayout } from './components/Layouts'
+import Reminders from './components/Reminders'
 
 const Home = lazy(() => import('./pages/patient/Home'))
 const Medications = lazy(() => import('./pages/patient/Medications'))
@@ -123,6 +124,7 @@ export default function App() {
         </Route>
       </Routes>
       </Suspense>
+      <Reminders />
     </BrowserRouter>
   )
 }
