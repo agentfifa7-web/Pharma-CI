@@ -22,13 +22,14 @@ export function travelMinutes(km: number, vehicle: 'moto' | 'voiture' | 'velo' |
 }
 
 /** Itinéraire vers une pharmacie : recherche par nom si la position n'est qu'approximative. */
-export const pharmacyDirectionsUrl = (p: { name: string; commune: string; city: string; position: LatLng; positionApprox?: boolean }) =>
+export const pharmacyDirectionsUrl = (p: { name: string; commune: string; city: string; position: LatLng; positionApprox?: boolean }, from?: LatLng) =>
   p.positionApprox
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name} ${p.commune} ${p.city} Côte d'Ivoire`)}`
-    : directionsUrl(p.position)
+    : directionsUrl(p.position, from)
 
-export const directionsUrl = (to: LatLng) =>
-  `https://www.google.com/maps/dir/?api=1&destination=${to.lat},${to.lng}`
+/** Itinéraire Google Maps (gratuit, ouvre l'application si elle est installée). Sans départ : position actuelle du téléphone. */
+export const directionsUrl = (to: LatLng, from?: LatLng) =>
+  `https://www.google.com/maps/dir/?api=1${from ? `&origin=${from.lat},${from.lng}` : ''}&destination=${to.lat},${to.lng}`
 
 /** Point intermédiaire entre a et b (t ∈ [0,1]). */
 export const lerp = (a: LatLng, b: LatLng, t: number): LatLng => ({

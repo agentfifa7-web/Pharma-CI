@@ -48,7 +48,8 @@ export default function MapView({
   return (
     <div className={className}>
       <MapContainer center={[start.lat, start.lng]} zoom={zoom} scrollWheelZoom className="h-full w-full">
-        <TileLayer attribution='&copy; OpenStreetMap' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+        {/* crossOrigin : les tuiles déjà vues sont gardées par le service worker pour la carte hors connexion. */}
+        <TileLayer attribution='&copy; OpenStreetMap' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" crossOrigin="anonymous" />
         {route && route.length > 1 && <Polyline positions={route.map((p) => [p.lat, p.lng])} pathOptions={{ color: '#f77f00', weight: 4, dashArray: '8 8' }} />}
         {markers.map((m) => (
           <Marker key={m.id} position={[m.position.lat, m.position.lng]} icon={icon(m)} eventHandlers={m.onClick ? { click: m.onClick } : undefined}>
