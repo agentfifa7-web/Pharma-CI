@@ -1,3 +1,4 @@
+import { usePageTitle } from '../../lib/seo'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
@@ -11,7 +12,9 @@ import { insurerName } from '../../data/insurances'
 import { useStore } from '../../store/useStore'
 import { sharePharmacy } from '../../components/PharmacyCard'
 import MapView from '../../components/MapView'
-import { Badge, Button, ButtonLink, Card, EmptyState, Input, Modal, Notice, OpenBadge, PageHeader, Section, Textarea, cx } from '../../components/ui'
+import PharmacyReviews from '../../components/PharmacyReviews'
+import { useRating } from '../../lib/reviews'
+import { Badge, Button, ButtonLink, Card, EmptyState, Input, Modal, Notice, OpenBadge, PageHeader, Section, Stars, Textarea, cx } from '../../components/ui'
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -26,11 +29,13 @@ export default function PharmacyDetail() {
   const { id } = useParams()
   const all = usePharmacies()
   const p = all.find((x) => x.id === id)
+  usePageTitle(p ? [p.name, [p.commune, p.city !== p.commune ? p.city : ''].filter(Boolean).join(', ')].filter(Boolean).join(' — ') : undefined)
   const fav = useStore((s) => (id ? s.favorites.includes(id) : false))
   const toggleFavorite = useStore((s) => s.toggleFavorite)
   const position = useStore((s) => s.user.position)
   const [claimOpen, setClaimOpen] = useState(false)
   const [claimSent, setClaimSent] = useState(false)
+  const rating = useRating(id ?? '')
 
   if (!p) {
     return (
@@ -59,6 +64,11 @@ export default function PharmacyDetail() {
           ? <Badge tone="green"><BadgeCheck size={12} />Fiche revendiquée</Badge>
           : <Badge tone="slate"><Database size={12} />Référencée à partir de données publiques</Badge>}
         {p.authorized && <Badge tone="green"><BadgeCheck size={12} />{p.authorized.label}</Badge>}
+        {rating && (
+          <a href="#avis" className="flex items-center gap-1 text-sm font-semibold text-slate-700 hover:underline">
+            <Stars value={Math.round(rating[0])} size={14} />{rating[0].toFixed(1).replace('.', ',')} ({rating[1]} avis)
+          </a>
+        )}
       </div>
 
       {/* Actions */}
@@ -152,6 +162,10 @@ export default function PharmacyDetail() {
               </div>
             </Card>
           </Section>
+
+          <div id="avis" className="scroll-mt-20">
+            <PharmacyReviews pharmacyId={p.id} pharmacyName={p.name} />
+          </div>
         </div>
 
         <aside className="space-y-4">

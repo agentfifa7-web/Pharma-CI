@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarDays, Info, List, Map as MapIcon, ShoppingBag, Siren } from 'lucide-react'
+import { CalendarDays, Info, List, Map as MapIcon, ShoppingBag, Siren, WifiOff } from 'lucide-react'
 import { usePharmacies, type PharmacyView } from '../../lib/usePharmacies'
 import { gardePeriod, gardeStale, isOnGarde } from '../../lib/hours'
 import { PHARMACY_META } from '../../data/pharmacyMeta'
 import { dateFr } from '../../lib/format'
-import { formatDistance } from '../../lib/geo'
+import { formatDistance, pharmacyDirectionsUrl } from '../../lib/geo'
+import { useOnline } from '../../lib/useOnline'
+import NearestGarde from '../../components/NearestGarde'
 import { COMMUNES, CITIES } from '../../data/communes'
 import PharmacyCard from '../../components/PharmacyCard'
 import MapView, { type MapMarker } from '../../components/MapView'
@@ -35,6 +37,7 @@ function GardeItem({ p }: { p: PharmacyView }) {
 export default function Garde() {
   const all = usePharmacies()
   const position = useStore((s) => s.user.position)
+  const online = useOnline()
   const [city, setCity] = useState('')
   const [commune, setCommune] = useState('')
   const [view, setView] = useState<'liste' | 'carte'>('liste')
@@ -88,7 +91,10 @@ export default function Garde() {
             <p className="font-bold">{p.name}</p>
             <p className="text-xs text-slate-500">{p.commune} · {formatDistance(p.km)}</p>
             <div className="my-1"><OpenBadge state={p.open.state} label={p.open.label} /></div>
-            <Link to={`/pharmacies/${p.id}`} className="text-sm font-semibold text-brand-600">Voir la fiche →</Link>
+            <div className="flex gap-3">
+              <Link to={`/pharmacies/${p.id}`} className="text-sm font-semibold text-brand-600">Voir la fiche →</Link>
+              <a href={pharmacyDirectionsUrl(p)} target="_blank" rel="noreferrer" className="text-sm font-semibold text-red-600">Itinéraire →</a>
+            </div>
           </div>
         ),
       })),
@@ -137,6 +143,16 @@ export default function Garde() {
           ))}
         </div>
       </div>
+
+      {!online && (
+        <Notice tone="blue" icon={<WifiOff size={18} />} className="mb-4">
+          <strong>Vous êtes hors connexion.</strong> Voici la liste de garde enregistrée sur votre téléphone
+          {PHARMACY_META.generatedAt ? ` (mise à jour du ${dateFr(PHARMACY_META.generatedAt, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })})` : ''}.
+          La carte n'affiche que les quartiers déjà consultés. Appelez la pharmacie avant de vous déplacer.
+        </Notice>
+      )}
+
+      {!future && <NearestGarde pharmacies={filtered} online={online} />}
 
       {stale && (
         <Notice tone="orange" icon={<Info size={18} />} className="mb-4">

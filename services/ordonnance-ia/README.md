@@ -40,7 +40,7 @@ Après la publication, la page « Envoyer une ordonnance » lit les ordonnances 
 ## Mettre à jour le service
 Quand `worker.js` change dans ce dépôt, il faut recoller le code chez Cloudflare (la clé, elle, est conservée) :
 **Workers & Pages** → `ordonnance-ia` → **Edit code** → tout effacer → coller le nouveau `worker.js` → **Deploy**.
-L'adresse du service affiche alors le numéro de version (`"version":14`).
+L'adresse du service affiche alors le numéro de version (`"version":15`).
 
 ## Missions partagées entre patients et agents (base de données)
 Sans cette base, une mission n'existe que sur le téléphone du patient : l'agent ne la reçoit pas sur son propre
@@ -166,3 +166,12 @@ Patients, agents et administration se connectent avec **leur numéro de téléph
 
 Pas de SMS de vérification (service payant) : le numéro n'est pas vérifié à l'inscription.
 Limites : 5 comptes créés par heure et par connexion ; 10 mots de passe ou codes faux en 15 minutes bloquent 15 minutes.
+
+## Avis et notes des pharmacies (version 15)
+Les clients connectés (compte patient) notent une pharmacie de 1 à 5 étoiles, avec un commentaire facultatif, sur sa fiche
+(`/pharmacies/:id`). Un seul avis par compte et par pharmacie (il peut le modifier ou le retirer). Le public voit le prénom
+et l'initiale du nom, jamais le numéro de téléphone. Les étoiles apparaissent aussi dans l'annuaire.
+
+Modération : **Admin → Avis clients** (`/admin/avis`). Les avis sont publiés tout de suite ; un visiteur peut « Signaler »
+un avis, qui remonte en tête de la liste. L'administration peut le masquer, le republier ou le supprimer.
+Nouvelle table D1 `reviews`, créée automatiquement. Aucun nouveau secret.

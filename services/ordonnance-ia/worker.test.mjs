@@ -80,7 +80,7 @@ for (let i = 0; i < 10; i++) await call('POST', '/missions', { body: { mission: 
 r = await call('POST', '/missions', { body: { mission: { ...mission, id: 'MIS-ZZZZZZ' } } }); assert.equal(r.status, 429)
 // Diagnostic protégé
 r = await call('GET', '/?diagnostic'); assert.equal(r.body.base, undefined); assert.ok(r.body.diagnostic)
-r = await call('GET', '/?diagnostic=admin-secret'); assert.equal(typeof r.body.base, 'object'); assert.equal(r.body.version, 14)
+r = await call('GET', '/?diagnostic=admin-secret'); assert.equal(typeof r.body.base, 'object'); assert.equal(r.body.version, 15)
 
 // ---- Comptes de connexion ----
 ip = '4.4.4.4'
@@ -135,6 +135,35 @@ r = await call('POST', '/auth/login', { body: { phone: '0708091011', password: t
 r = await call('DELETE', '/codes/' + c.agentId, { h: { 'X-Admin-Code': adminTok } }); assert.equal(r.status, 200)
 r = await call('GET', '/missions', { h: { 'X-Agent-Code': agentTok } }); assert.equal(r.status, 401, 'agent retiré : session refusée')
 r = await call('POST', '/auth/login', { body: { phone: '0101010101', password: 'agentpass' } }); assert.equal(r.status, 403)
+// Avis et notes des pharmacies
+ip = '5.5.5.5'
+const B = (t) => ({ Authorization: 'Bearer ' + t })
+r = await call('POST', '/auth/register', { body: { name: 'Fatou Bamba Koné', phone: '0700000001', password: 'fatoupass' } }); const fatou = r.body.token
+r = await call('POST', '/auth/register', { body: { name: 'Ibrahim', phone: '0700000002', password: 'ibrapass' } }); const ibra = r.body.token
+r = await call('POST', '/reviews', { body: { pharmacyId: 'pg-10791', rating: 5, comment: 'Accueil top' } }); assert.equal(r.status, 401, 'connexion obligatoire')
+r = await call('POST', '/reviews', { body: { pharmacyId: 'pg-10791', rating: 6 }, h: B(fatou) }); assert.equal(r.status, 400)
+r = await call('POST', '/reviews', { body: { pharmacyId: 'pg-10791', rating: 5, comment: 'Accueil top' }, h: B(fatou) }); assert.equal(r.status, 200); assert.equal(r.body.review.author, 'Fatou K.')
+r = await call('POST', '/reviews', { body: { pharmacyId: 'pg-10791', rating: 4, comment: 'Accueil bien' }, h: B(fatou) }); assert.equal(r.status, 200, 'modifier son avis')
+r = await call('POST', '/reviews', { body: { pharmacyId: 'pg-10791', rating: 1, comment: 'Arnaque !!!' }, h: B(ibra) }); const bad = r.body.review.id
+r = await call('POST', '/reviews', { body: { pharmacyId: 'pg-10791', rating: 3 }, h: { 'X-Agent-Code': adminTok, ...B(adminTok) } }); assert.equal(r.status, 403, 'seulement les clients')
+r = await call('GET', '/reviews?pharmacy=pg-10791', { h: B(fatou) })
+assert.equal(r.body.summary.count, 2); assert.equal(r.body.summary.average, 2.5); assert.deepEqual(r.body.summary.counts, [1, 0, 0, 1, 0]); assert.equal(r.body.mine.rating, 4)
+assert.equal(r.body.reviews[0].userId, undefined, 'identité du client non publiée'); assert.ok(!JSON.stringify(r.body).includes('0700000001'))
+r = await call('GET', '/reviews/summary'); assert.deepEqual(r.body.ratings['pg-10791'], [2.5, 2])
+// Signalement puis modération
+r = await call('POST', `/reviews/${bad}/report`); assert.equal(r.status, 200)
+r = await call('POST', `/reviews/${bad}/report`); assert.equal(r.status, 200)
+r = await call('GET', '/reviews?all=1', { h: { 'X-Admin-Code': agentTok } }); assert.equal(r.status, 401)
+r = await call('GET', '/reviews?all=1', { h: { 'X-Admin-Code': adminTok } }); assert.equal(r.body.reviews[0].id, bad, 'signalé en premier'); assert.equal(r.body.reviews[0].reports, 1, 'un signalement par appareil')
+r = await call('PUT', `/reviews/${bad}`, { body: { status: 'masque' }, h: { 'X-Admin-Code': adminTok } }); assert.equal(r.body.review.status, 'masque')
+r = await call('GET', '/reviews?pharmacy=pg-10791'); assert.equal(r.body.summary.count, 1); assert.equal(r.body.mine, undefined)
+r = await call('POST', '/reviews', { body: { pharmacyId: 'pg-10791', rating: 2, comment: 'modifié' }, h: B(ibra) }); assert.equal(r.body.review.status, 'masque', 'reste masqué après modification')
+r = await call('GET', '/reviews?pharmacy=pg-10791', { h: B(ibra) }); assert.equal(r.body.mine.status, 'masque')
+r = await call('DELETE', `/reviews/${bad}`, { h: B(fatou) }); assert.equal(r.status, 401, 'pas l’avis d’un autre')
+r = await call('DELETE', `/reviews/${bad}`, { h: B(ibra) }); assert.equal(r.status, 200)
+r = await call('GET', '/reviews?all=1', { h: { 'X-Admin-Code': 'admin-secret' } }); assert.equal(r.body.reviews.length, 1)
+r = await call('DELETE', `/reviews/${r.body.reviews[0].id}`, { h: { 'X-Admin-Code': 'admin-secret' } }); assert.equal(r.status, 200)
+r = await call('GET', '/reviews/summary'); assert.deepEqual(r.body.ratings, {})
 // Trop d'essais de mot de passe
 ip = '4.4.4.7'
 for (let i = 0; i < 10; i++) await call('POST', '/auth/login', { body: { phone: '0505050505', password: 'x' + i } })

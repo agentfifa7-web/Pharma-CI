@@ -23,10 +23,11 @@
  * Support : signalements des clients et des agents au service administratif, voir handleSupport.
  * Paiement Wave avant l'achat : voir handlePayment.
  * Comptes de connexion (patients, agents, administration) : voir handleAuth.
+ * Avis et notes des clients sur les pharmacies : voir handleReviews.
  */
 
 const DEFAULT_ORIGINS = ['https://www.pharma-ci.org', 'https://pharma-ci.org', 'https://agentfifa7-web.github.io', 'http://localhost:5173', 'http://localhost:4173']
-const VERSION = 14
+const VERSION = 15
 const MAX_FILES = 6
 const MAX_BYTES = 12 * 1024 * 1024 // total des fichiers (base64 décodé)
 const MIME_OK = /^(image\/(jpeg|png|webp|heic|heif)|application\/pdf)$/
@@ -166,6 +167,14 @@ export default {
         return json({ error: `Erreur de la base de données : ${String(e?.message ?? e).slice(0, 200)}` }, 500)
       }
     }
+    if (url.pathname === '/reviews' || url.pathname.startsWith('/reviews/')) {
+      if (!allowed) return json({ error: 'Origine non autorisée' }, 403)
+      try {
+        return await handleReviews(request, env, url, json)
+      } catch (e) {
+        return json({ error: `Erreur de la base de données : ${String(e?.message ?? e).slice(0, 200)}` }, 500)
+      }
+    }
     if (url.pathname.startsWith('/missions') || url.pathname.startsWith('/agents')) {
       if (!allowed) return json({ error: 'Origine non autorisée' }, 403)
       try {
@@ -200,6 +209,8 @@ export default {
             assureurs: await count('SELECT COUNT(*) AS n FROM partners'),
             signalements: await count('SELECT COUNT(*) AS n FROM tickets'),
             signalementsOuverts: await count("SELECT COUNT(*) AS n FROM tickets WHERE status != 'resolu'"),
+            avis: await count('SELECT COUNT(*) AS n FROM reviews'),
+            avisSignales: await count("SELECT COUNT(*) AS n FROM reviews WHERE reports > 0 AND status = 'publie'"),
           }
         } catch (e) {
           info.base = `erreur : ${String(e?.message ?? e).slice(0, 200)}`
@@ -419,6 +430,8 @@ async function ensureSchema(db) {
   await db.prepare('CREATE TABLE IF NOT EXISTS throttle (key TEXT PRIMARY KEY, n INTEGER NOT NULL, reset_at INTEGER NOT NULL)').run()
   await db.prepare('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, phone TEXT NOT NULL UNIQUE, name TEXT NOT NULL, role TEXT NOT NULL, agent_id TEXT, pass TEXT NOT NULL, profile TEXT, active INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)').run()
   await db.prepare('CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)').run()
+  await db.prepare('CREATE TABLE IF NOT EXISTS reviews (id TEXT PRIMARY KEY, pharmacy_id TEXT NOT NULL, user_id TEXT NOT NULL, author TEXT NOT NULL, rating INTEGER NOT NULL, comment TEXT NOT NULL, status TEXT NOT NULL, reports INTEGER NOT NULL DEFAULT 0, reported_by TEXT NOT NULL DEFAULT \'[]\', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE (pharmacy_id, user_id))').run()
+  await db.prepare('CREATE INDEX IF NOT EXISTS reviews_pharmacy ON reviews (pharmacy_id, status)').run()
   schemaReady = true
 }
 
@@ -1253,6 +1266,155 @@ async function handleUsers(request, env, url, json) {
     }
     const fresh = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first()
     return json({ user: userView(fresh), ...(temporary ? { temporaryPassword: temporary } : {}) })
+  }
+  return json({ error: 'Méthode non autorisée' }, 405)
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Avis et notes des clients sur les pharmacies.
+ *
+ * Seul un client connecté (compte patient, voir handleAuth) peut noter une pharmacie : une note de 1 à 5 étoiles et un
+ * commentaire facultatif. Un seul avis par compte et par pharmacie (le renvoyer le modifie). L'avis est publié tout de
+ * suite ; l'administration peut le masquer, le republier ou le supprimer (Admin → Avis). Les visiteurs peuvent signaler
+ * un avis abusif : il remonte en tête de la liste de l'administration. Le numéro de téléphone de l'auteur n'est jamais
+ * montré au public (seulement son prénom et l'initiale de son nom).
+ *
+ *  GET    /reviews/summary            notes moyennes de toutes les pharmacies { ratings: { <pharmacyId>: [moyenne, nombre] } }
+ *  GET    /reviews?pharmacy=<id>      avis publiés d'une pharmacie (+ « mine » : l'avis du client connecté, même masqué)
+ *  POST   /reviews                    { pharmacyId, rating, comment } publie ou modifie son avis — client connecté
+ *  DELETE /reviews/:id                retire un avis — son auteur ou l'administration
+ *  POST   /reviews/:id/report         signale un avis abusif (une fois par appareil / compte)
+ *  GET    /reviews?all=1              tous les avis, signalés d'abord — administration
+ *  PUT    /reviews/:id                { status: 'publie' | 'masque' } — administration
+ * ---------------------------------------------------------------------------------------------- */
+const REVIEW_STATUS = ['publie', 'masque']
+const REVIEW_COMMENT_MAX = 600
+const REVIEWS_PER_USER_HOUR = 20
+const REPORTS_PER_IP_HOUR = 20
+
+/** « Awa Koné » → « Awa K. » : l'avis reste personnel sans exposer l'identité complète du client. */
+function publicAuthor(name) {
+  const parts = String(name ?? '').trim().split(/\s+/).filter(Boolean)
+  if (!parts.length) return 'Client PHARMA CI'
+  const first = parts[0].slice(0, 30)
+  return parts.length > 1 ? `${first} ${parts[parts.length - 1][0].toUpperCase()}.` : first
+}
+
+function reviewView(row, forAdmin = false) {
+  return {
+    id: row.id, pharmacyId: row.pharmacy_id, author: row.author, rating: row.rating, comment: row.comment, status: row.status,
+    createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString(),
+    ...(forAdmin ? { userId: row.user_id, reports: row.reports } : {}),
+  }
+}
+
+async function handleReviews(request, env, url, json) {
+  if (!env.DB) return json({ error: "La base de données n'est pas encore activée (liaison D1 « DB »)." }, 503)
+  await ensureSchema(env.DB)
+  const [, , rawId, sub] = url.pathname.split('/')
+  const id = decodeURIComponent(rawId ?? '')
+  const method = request.method
+  const now = Date.now()
+  const adminDenied = async () => {
+    if (await tooManyFailures(request, env)) return json({ error: TOO_MANY }, 429)
+    if (await isAdmin(request, env)) return null
+    if (request.headers.get('X-Admin-Code')) await recordFailure(request, env)
+    return json({ error: 'Réservé à l’administration' }, 401)
+  }
+
+  // Notes moyennes, pour les étoiles de l'annuaire (lecture publique, mise en cache 5 minutes).
+  if (method === 'GET' && id === 'summary') {
+    const { results } = await env.DB.prepare("SELECT pharmacy_id, AVG(rating) AS avg, COUNT(*) AS n FROM reviews WHERE status = 'publie' GROUP BY pharmacy_id").all()
+    const ratings = {}
+    for (const r of results) ratings[r.pharmacy_id] = [Math.round(r.avg * 10) / 10, r.n]
+    const res = json({ ratings })
+    res.headers.set('Cache-Control', 'public, max-age=300')
+    return res
+  }
+
+  if (method === 'GET' && !id) {
+    if (url.searchParams.has('all')) {
+      const denied = await adminDenied()
+      if (denied) return denied
+      const { results } = await env.DB.prepare('SELECT * FROM reviews ORDER BY (reports > 0 AND status = \'publie\') DESC, updated_at DESC LIMIT 2000').all()
+      return json({ reviews: results.map((r) => reviewView(r, true)) })
+    }
+    const pharmacyId = text(url.searchParams.get('pharmacy'), 120)
+    if (!pharmacyId) return json({ error: 'Pharmacie manquante' }, 400)
+    const stats = await env.DB.prepare("SELECT AVG(rating) AS avg, COUNT(*) AS n FROM reviews WHERE pharmacy_id = ? AND status = 'publie'").bind(pharmacyId).first()
+    const dist = await env.DB.prepare("SELECT rating, COUNT(*) AS n FROM reviews WHERE pharmacy_id = ? AND status = 'publie' GROUP BY rating").bind(pharmacyId).all()
+    const { results } = await env.DB.prepare("SELECT * FROM reviews WHERE pharmacy_id = ? AND status = 'publie' ORDER BY updated_at DESC LIMIT 100").bind(pharmacyId).all()
+    const user = await sessionUser(env, bearerToken(request))
+    const mine = user ? await env.DB.prepare('SELECT * FROM reviews WHERE pharmacy_id = ? AND user_id = ?').bind(pharmacyId, user.id).first() : null
+    const counts = [0, 0, 0, 0, 0]
+    for (const r of dist.results) if (r.rating >= 1 && r.rating <= 5) counts[r.rating - 1] = r.n
+    return json({
+      summary: { average: stats?.n ? Math.round(stats.avg * 10) / 10 : 0, count: stats?.n ?? 0, counts },
+      reviews: results.map((r) => reviewView(r)),
+      ...(mine ? { mine: reviewView(mine) } : {}),
+    })
+  }
+
+  if (method === 'POST' && !id) {
+    const user = await sessionUser(env, bearerToken(request))
+    if (!user) return json({ error: 'Connectez-vous à votre compte PHARMA CI pour donner votre avis.' }, 401)
+    if (user.role !== 'patient') return json({ error: 'Seuls les comptes clients peuvent noter une pharmacie.' }, 403)
+    if ((await hit(env.DB, `avis:${user.id}`, 3600_000)) > REVIEWS_PER_USER_HOUR) return json({ error: 'Trop d’avis envoyés. Réessayez dans une heure.' }, 429)
+    const body = await request.json().catch(() => null)
+    const pharmacyId = text(body?.pharmacyId, 120)
+    const rating = Number(body?.rating)
+    const comment = text(body?.comment, REVIEW_COMMENT_MAX)
+    if (!pharmacyId || !/^[A-Za-z0-9_.:-]+$/.test(pharmacyId)) return json({ error: 'Pharmacie invalide' }, 400)
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) return json({ error: 'Choisissez une note de 1 à 5 étoiles.' }, 400)
+    const existing = await env.DB.prepare('SELECT * FROM reviews WHERE pharmacy_id = ? AND user_id = ?').bind(pharmacyId, user.id).first()
+    if (existing) {
+      // Un avis masqué par l'administration reste masqué quand son auteur le modifie.
+      await env.DB.prepare("UPDATE reviews SET rating = ?, comment = ?, author = ?, reports = 0, reported_by = '[]', updated_at = ? WHERE id = ?")
+        .bind(rating, comment, publicAuthor(user.name), now, existing.id).run()
+    } else {
+      await env.DB.prepare("INSERT INTO reviews (id, pharmacy_id, user_id, author, rating, comment, status, reports, reported_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'publie', 0, '[]', ?, ?)")
+        .bind(`av-${randomCode().toLowerCase()}`, pharmacyId, user.id, publicAuthor(user.name), rating, comment, now, now).run()
+    }
+    const row = await env.DB.prepare('SELECT * FROM reviews WHERE pharmacy_id = ? AND user_id = ?').bind(pharmacyId, user.id).first()
+    return json({ review: reviewView(row) })
+  }
+
+  if (!/^av-[a-z0-9]{4,40}$/.test(id)) return json({ error: 'Avis introuvable' }, 404)
+  const row = await env.DB.prepare('SELECT * FROM reviews WHERE id = ?').bind(id).first()
+  if (!row) return json({ error: 'Avis introuvable' }, 404)
+
+  if (method === 'POST' && sub === 'report') {
+    if ((await hit(env.DB, `signal-avis:${clientIp(request)}`, 3600_000)) > REPORTS_PER_IP_HOUR) return json({ error: 'Trop de signalements. Réessayez plus tard.' }, 429)
+    const user = await sessionUser(env, bearerToken(request))
+    const who = user ? `u:${user.id}` : `ip:${await sha256(clientIp(request))}`.slice(0, 40)
+    const by = JSON.parse(row.reported_by || '[]')
+    if (!by.includes(who)) {
+      by.push(who)
+      await env.DB.prepare('UPDATE reviews SET reports = ?, reported_by = ? WHERE id = ?').bind(by.length, JSON.stringify(by.slice(-50)), id).run()
+    }
+    return json({ ok: true })
+  }
+
+  if (method === 'DELETE' && !sub) {
+    const user = await sessionUser(env, bearerToken(request))
+    if (!(user && user.id === row.user_id)) {
+      const denied = await adminDenied()
+      if (denied) return denied
+    }
+    await env.DB.prepare('DELETE FROM reviews WHERE id = ?').bind(id).run()
+    return json({ ok: true })
+  }
+
+  if (method === 'PUT' && !sub) {
+    const denied = await adminDenied()
+    if (denied) return denied
+    const status = (await request.json().catch(() => null))?.status
+    if (!REVIEW_STATUS.includes(status)) return json({ error: 'Statut invalide' }, 400)
+    // Republier un avis signalé vaut « vérifié » : les signalements sont remis à zéro.
+    await env.DB.prepare("UPDATE reviews SET status = ?, reports = CASE WHEN ? = 'publie' THEN 0 ELSE reports END, reported_by = CASE WHEN ? = 'publie' THEN '[]' ELSE reported_by END WHERE id = ?")
+      .bind(status, status, status, id).run()
+    const fresh = await env.DB.prepare('SELECT * FROM reviews WHERE id = ?').bind(id).first()
+    return json({ review: reviewView(fresh, true) })
   }
   return json({ error: 'Méthode non autorisée' }, 405)
 }

@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AdminLayout, AgentLayout, PatientLayout } from './components/Layouts'
+import { RouteTitle } from './lib/seo'
 import Reminders from './components/Reminders'
 
 const Home = lazy(() => import('./pages/patient/Home'))
@@ -55,12 +56,14 @@ const AdminData = lazy(() => import('./pages/admin/AdminData'))
 const AdminContent = lazy(() => import('./pages/admin/AdminContent'))
 const AdminInsurers = lazy(() => import('./pages/admin/AdminInsurers'))
 const AdminSupport = lazy(() => import('./pages/admin/AdminSupport'))
+const AdminReviews = lazy(() => import('./pages/admin/AdminReviews'))
 const AdminSecurity = lazy(() => import('./pages/admin/AdminSecurity'))
 const AdminAccounts = lazy(() => import('./pages/admin/AdminAccounts'))
 
 export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+      <RouteTitle />
       <Suspense fallback={<div className="grid min-h-dvh place-items-center text-sm text-slate-400">Chargement…</div>}>
       <Routes>
         <Route element={<PatientLayout />}>
@@ -120,6 +123,7 @@ export default function App() {
           <Route path="contenus" element={<AdminContent />} />
           <Route path="assurances" element={<AdminInsurers />} />
           <Route path="support" element={<AdminSupport />} />
+          <Route path="avis" element={<AdminReviews />} />
           <Route path="securite" element={<AdminSecurity />} />
         </Route>
       </Routes>

@@ -58,7 +58,7 @@ jobs:
           VITE_ORDONNANCE_IA_URL: ${{ vars.ORDONNANCE_IA_URL }}
         run: |
           npx tsc -b && npx vite build --base=/
-          cp dist/index.html dist/404.html
+          node scripts/seo/prerender.mjs
           rm -f dist/CNAME dist/_redirects dist/.nojekyll   # propres à GitHub Pages / Netlify
       - name: Envoi FTP vers LWS
         if: steps.config.outputs.ready == 'true'
