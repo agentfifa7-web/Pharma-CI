@@ -8,6 +8,7 @@ import { MISSION_LABEL, useStore } from '../../store/useStore'
 import { Badge, Button, ButtonLink, Card, EmptyState, Modal, Notice, PageHeader, Section, Select, Stars, Textarea, cx } from '../../components/ui'
 import MapView, { type MapMarker } from '../../components/MapView'
 import WavePayment from '../../components/WavePayment'
+import NotificationsCard from '../../components/NotificationsCard'
 import { pharmacyById } from '../../services/pharmacyProvider'
 import { VEHICLE_LABEL } from '../../data/agents'
 import { dateTimeFr, fcfa, initials, timeFr } from '../../lib/format'
@@ -85,6 +86,14 @@ export default function MissionTracking() {
         back="/missions"
         action={<Badge tone={MISSION_TONE[m.status]} className="hidden sm:inline-flex">{MISSION_LABEL[m.status]}</Badge>}
       />
+
+      {m.status !== 'livree' && m.status !== 'annulee' && (
+        <NotificationsCard
+          hideWhenGranted
+          className="mb-4"
+          text="Soyez prévenu(e) sur ce téléphone quand votre commande est prête, quand l'agent est en route ou si un médicament manque. Gratuit, sans SMS."
+        />
+      )}
 
       {/* Stepper */}
       {m.status === 'annulee' ? (

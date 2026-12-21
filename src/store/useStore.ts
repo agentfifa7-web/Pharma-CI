@@ -13,7 +13,7 @@ import { createMission, deleteAgent, saveAgent, updateMission, type SyncAuth } f
 import { logoutRemote, type Account } from '../lib/auth'
 import { normalizeCiPhone } from '../lib/phone'
 
-export type Notification = { id: string; at: string; title: string; body: string; read: boolean; link?: string; tone?: 'info' | 'success' | 'warning' | 'danger' }
+export type Notification = { id: string; at: string; title: string; body: string; read: boolean; link?: string; tone?: 'info' | 'success' | 'warning' | 'danger'; /** Déjà affichée sur le téléphone (rappel de traitement). */ pushed?: boolean }
 export type AuditEntry = { id: string; at: string; actor: string; action: string; ref: string }
 
 export const MISSION_LABEL: Record<MissionStatus, string> = {
@@ -26,6 +26,17 @@ export const MISSION_LABEL: Record<MissionStatus, string> = {
   en_route: 'Agent en route',
   livree: 'Mission terminée',
   annulee: 'Mission annulée',
+}
+
+/** Titres des alertes envoyées au patient quand sa commande avance (notification du téléphone). */
+const ALERT_TITLE: Partial<Record<MissionStatus, string>> = {
+  payee: 'Paiement reçu ✅ — recherche d\'un agent',
+  agent_affecte: 'Un agent prend votre commande 🧑🏾‍💼',
+  en_pharmacie: 'L\'agent est à la pharmacie 🏥',
+  ecart_prix: '⚠️ Votre décision est requise',
+  achat_effectue: 'Votre commande est prête 🧾',
+  en_route: 'Votre commande arrive 🛵',
+  livree: 'Commande livrée ✅',
 }
 
 export const PRESCRIPTION_LABEL: Record<PrescriptionStatus, string> = {
@@ -105,6 +116,8 @@ type State = {
   agentArrive: (missionId: string, pharmacyId: string) => void
   submitInvoice: (missionId: string, invoice: Invoice) => void
   reportUnavailable: (missionId: string, option: 'autre_pharmacie' | 'informer' | 'partielle' | 'annuler', note: string) => void
+  /** L'agent a finalement trouvé le médicament manquant : le patient est prévenu. */
+  reportFound: (missionId: string, note: string) => void
   decidePrice: (missionId: string, decision: 'accepte' | 'refuse') => void
   startDelivery: (missionId: string) => void
   tickDelivery: (missionId: string) => void
@@ -383,6 +396,15 @@ export const useStore = create<State>()(
           get().notify({ title: 'Information sur votre mission', body: `${labels[option]}. Aucun médicament prescrit ne sera remplacé sans l'avis d'un professionnel.`, link: `/missions/${missionId}`, tone: 'warning' })
         },
 
+        reportFound: (missionId, note) => {
+          const m = get().missions.find((x) => x.id === missionId)
+          if (!m) return
+          const label = `Bonne nouvelle : médicament trouvé${note ? ` — ${note}` : ''}`
+          patchMission(missionId, (x) => ({ timeline: step(x, 'info', label) }))
+          // Mission de démonstration (patient et agent sur ce même appareil) ; sinon le patient est prévenu sur son téléphone.
+          if (!m.remote) get().notify({ title: 'Médicament trouvé ✅', body: label, link: `/missions/${missionId}`, tone: 'success' })
+        },
+
         decidePrice: (missionId, decision) => {
           const m = get().missions.find((x) => x.id === missionId)
           if (!m) return
@@ -488,11 +510,21 @@ export const useStore = create<State>()(
               if (merged.status === 'annulee')
                 patchPrescription(merged.prescriptionId, (p) => ({ status: 'annulee', locked: false, history: [...p.history, { at: now(), event: `Mission ${merged.id} annulée — ordonnance déverrouillée` }] }))
               get().notify({
-                title: MISSION_LABEL[merged.status],
+                title: ALERT_TITLE[merged.status] ?? MISSION_LABEL[merged.status],
                 body: merged.timeline.at(-1)?.label ?? '',
                 link: `/missions/${merged.id}`,
-                tone: merged.status === 'ecart_prix' ? 'warning' : merged.status === 'annulee' ? 'danger' : 'info',
+                tone: merged.status === 'ecart_prix' ? 'warning' : merged.status === 'annulee' ? 'danger' : merged.status === 'achat_effectue' || merged.status === 'livree' ? 'success' : 'info',
               })
+            } else if (local && merged.timeline.length > local.timeline.length) {
+              // Même étape, nouvelle information de l'agent (médicament indisponible, médicament trouvé…).
+              const news = merged.timeline.slice(local.timeline.length).filter((e) => e.status === 'info')
+              for (const e of news)
+                get().notify({
+                  title: e.label.startsWith('Bonne nouvelle') ? 'Médicament trouvé ✅' : 'Information sur votre commande',
+                  body: e.label,
+                  link: `/missions/${merged.id}`,
+                  tone: e.label.startsWith('Bonne nouvelle') ? 'success' : 'warning',
+                })
             }
           } else if (!local && merged.status === 'payee') {
             get().notify({ title: 'Nouvelle mission disponible 🛵', body: `${merged.id} · ${merged.deliveryAddress}`, link: `/agent/missions/${merged.id}`, tone: 'info' })

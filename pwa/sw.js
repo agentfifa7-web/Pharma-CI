@@ -107,3 +107,17 @@ async function trimTiles(cache) {
     trimming = false
   }
 }
+
+// Toucher une notification (rappel de traitement, commande prête…) ouvre la bonne page de l'application.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = (event.notification.data && event.notification.data.url) || self.registration.scope
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (list) => {
+      const win = list.find((c) => c.url.startsWith(self.registration.scope))
+      if (!win) return self.clients.openWindow(url)
+      await win.focus()
+      if (win.url !== url && 'navigate' in win) await win.navigate(url).catch(() => {})
+    }),
+  )
+})
