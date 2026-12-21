@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   AlertTriangle, BarChart3, Bell, Bike, BookOpen, Bot, Building2, Camera, ChevronDown, ClipboardList, Download, FileText, Headset, Home, LayoutDashboard,
   Lock, LogIn, LogOut, Map, UserCog, MapPin, Menu, MessageCircle, Newspaper, Pill, ScanLine, Shield, ShieldAlert, Siren, Stethoscope, Truck, User, Users, Wallet, X,
+  MessageSquareText,
 } from 'lucide-react'
 import { useActiveProfile, useStore } from '../store/useStore'
 import { DemoBanner, cx } from './ui'
@@ -332,6 +333,7 @@ export function AdminLayout() {
         { to: '/admin/pharmacies', label: 'Pharmacies', icon: <MapPin size={16} /> },
         { to: '/admin/assurances', label: 'Assurances', icon: <Shield size={16} /> },
         { to: '/admin/support', label: 'Support', icon: <Headset size={16} /> },
+        { to: '/admin/avis', label: 'Avis clients', icon: <MessageSquareText size={16} /> },
         { to: '/admin/fraude', label: 'Anti-fraude', icon: <ShieldAlert size={16} /> },
         { to: '/admin/data', label: 'PHARMA DATA', icon: <BarChart3 size={16} /> },
         { to: '/admin/contenus', label: 'Contenus', icon: <Newspaper size={16} /> },

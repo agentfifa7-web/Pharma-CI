@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
-import { Heart, MapPin, Navigation, Phone, ShieldCheck, Share2, Truck } from 'lucide-react'
+import { Heart, MapPin, Navigation, Phone, ShieldCheck, Share2, Star, Truck } from 'lucide-react'
 import type { PharmacyView } from '../lib/usePharmacies'
 import { formatDistance, pharmacyDirectionsUrl } from '../lib/geo'
 import { useStore } from '../store/useStore'
+import { useRating } from '../lib/reviews'
 import { Badge, OpenBadge, cx } from './ui'
 
 export async function sharePharmacy(p: Parameters<typeof pharmacyDirectionsUrl>[0] & { address: string; phone: string }) {
@@ -16,6 +17,7 @@ export async function sharePharmacy(p: Parameters<typeof pharmacyDirectionsUrl>[
 export default function PharmacyCard({ p, compact }: { p: PharmacyView; compact?: boolean }) {
   const fav = useStore((s) => s.favorites.includes(p.id))
   const toggle = useStore((s) => s.toggleFavorite)
+  const rating = useRating(p.id)
   return (
     <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:shadow-md">
       <div className="flex items-start gap-3">
@@ -31,6 +33,11 @@ export default function PharmacyCard({ p, compact }: { p: PharmacyView; compact?
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <OpenBadge state={p.open.state} label={p.open.label} />
             <span className="text-xs text-slate-500">{p.open.detail}</span>
+            {rating && (
+              <Link to={`/pharmacies/${p.id}#avis`} className="flex items-center gap-0.5 text-xs font-semibold text-slate-600" title={`${rating[1]} avis`}>
+                <Star size={12} className="fill-accent-400 text-accent-400" />{rating[0].toFixed(1).replace('.', ',')} ({rating[1]})
+              </Link>
+            )}
           </div>
           {!compact && (
             <div className="mt-2 flex flex-wrap gap-1.5">
