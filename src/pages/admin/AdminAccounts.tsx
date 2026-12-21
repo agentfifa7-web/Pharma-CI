@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { KeyRound, RefreshCw, ShieldOff, ShieldCheck, Users } from 'lucide-react'
+import { KeyRound, LogOut, RefreshCw, ShieldOff, ShieldCheck, UserPlus, Users } from 'lucide-react'
 import { useStore } from '../../store/useStore'
-import { listUsers, updateUser, ROLE_LABEL, type AccountRole, type AccountUser } from '../../lib/auth'
-import { normalizeCiPhone } from '../../lib/phone'
+import { createAccount, listUsers, logoutEveryone, updateUser, ROLE_LABEL, type AccountRole, type AccountUser } from '../../lib/auth'
+import { CI_PHONE_HINT, normalizeCiPhone } from '../../lib/phone'
 import { dateTimeFr } from '../../lib/format'
-import { Badge, Button, Chips, EmptyState, Input, Notice, PageHeader, Stat } from '../../components/ui'
+import { Badge, Button, Card, Chips, EmptyState, Input, Notice, PageHeader, Select, Stat } from '../../components/ui'
 import { DataTable, Td } from './adminKit'
 
 const ROLE_TONE = { patient: 'green', agent: 'orange', admin: 'red' } as const
@@ -18,7 +18,12 @@ export default function AdminAccounts() {
   const [loading, setLoading] = useState(false)
   const [q, setQ] = useState('')
   const [role, setRole] = useState<'all' | AccountRole>('all')
-  const [temp, setTemp] = useState<{ name: string; phone: string; password: string }>()
+  const [temp, setTemp] = useState<{ name: string; phone: string; password: string; created?: boolean }>()
+  const [newName, setNewName] = useState('')
+  const [newPhone, setNewPhone] = useState('')
+  const [newRole, setNewRole] = useState<'agent' | 'admin'>('agent')
+  const [busy, setBusy] = useState(false)
+  const [info, setInfo] = useState('')
 
   const load = useCallback(async () => {
     if (!adminCode) return
@@ -49,6 +54,29 @@ export default function AdminAccounts() {
     setUsers((list) => list.map((x) => (x.id === u.id ? r.user : x)))
   }
 
+  const create = async () => {
+    if (!normalizeCiPhone(newPhone)) return setError(CI_PHONE_HINT)
+    if (newRole === 'admin' && !window.confirm(`Donner l'accès ADMINISTRATION à ${newName.trim()} ? Cette personne verra tout (paiements, patients, agents).`)) return
+    setBusy(true)
+    const r = await createAccount(adminCode, newRole, newName.trim(), newPhone)
+    setBusy(false)
+    if (!r.ok) return setError(r.error)
+    setError('')
+    setTemp({ name: r.user.name, phone: r.user.phone, password: r.temporaryPassword, created: true })
+    setNewName('')
+    setNewPhone('')
+    void load()
+  }
+  const disconnectAll = async () => {
+    if (!window.confirm('Déconnecter TOUS les comptes (patients, agents, administration) sur tous les téléphones ? Chacun devra se reconnecter avec son numéro et son mot de passe. Vous restez connectée sur cet appareil.')) return
+    setBusy(true)
+    const r = await logoutEveryone(adminCode)
+    setBusy(false)
+    if (!r.ok) return setError(r.error)
+    setError('')
+    setInfo(`C'est fait : ${r.closed} connexion(s) fermée(s). Tout le monde devra se reconnecter.`)
+  }
+
   const count = (r: AccountRole) => users.filter((u) => u.role === r).length
 
   return (
@@ -57,17 +85,36 @@ export default function AdminAccounts() {
         title="Comptes de connexion"
         subtitle="Patients, agents et administration connectés avec leur numéro de téléphone"
         icon={<Users />}
-        action={<Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}><RefreshCw size={14} /> Actualiser</Button>}
+        action={
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}><RefreshCw size={14} /> Actualiser</Button>
+            <Button variant="danger" size="sm" onClick={() => void disconnectAll()} disabled={busy}><LogOut size={14} /> Déconnecter tout le monde</Button>
+          </div>
+        }
       />
       <Notice tone="blue" className="mb-4">
         Mot de passe oublié : cliquez « Mot de passe provisoire » sur la ligne de la personne, puis donnez-lui ce mot de passe par
-        téléphone ou WhatsApp. Elle pourra le changer dans son profil. Les agents créent leur compte avec le code d'activation
-        donné dans <b>Agents → Codes d'activation</b>.
+        téléphone ou WhatsApp. Elle pourra le changer dans son profil. Les patients créent eux-mêmes leur compte ; les comptes
+        des agents sont créés ici (ou dans Agents) par l'administration.
       </Notice>
+      <Card className="mb-4">
+        <p className="flex items-center gap-2 font-bold"><UserPlus size={18} className="text-brand-600" /> Créer un compte agent ou administration</p>
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <Input className="flex-1" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nom et prénom" aria-label="Nom et prénom" />
+          <Input className="flex-1" type="tel" inputMode="tel" value={newPhone} onChange={(e) => setNewPhone(e.target.value)} placeholder="Numéro (07 08 09 10 11)" aria-label="Numéro de téléphone" />
+          <Select value={newRole} onChange={(e) => setNewRole(e.target.value as 'agent' | 'admin')} aria-label="Type de compte">
+            <option value="agent">Agent</option>
+            <option value="admin">Administration</option>
+          </Select>
+          <Button disabled={busy || newName.trim().length < 2 || !newPhone.trim()} onClick={() => void create()}>Créer le compte</Button>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">Un mot de passe provisoire s'affiche : donnez-le à la personne avec son numéro. Elle le changera dans « Mon compte ».</p>
+      </Card>
       {error && <p className="mb-3 text-sm font-semibold text-red-600">{error}</p>}
+      {info && <Notice tone="green" className="mb-3">{info}</Notice>}
       {temp && (
         <div className="mb-4 rounded-xl bg-emerald-50 p-4 ring-1 ring-emerald-200">
-          <p className="text-sm text-emerald-900">Mot de passe provisoire de <b>{temp.name}</b> ({normalizeCiPhone(temp.phone) ?? temp.phone}) — notez-le, il ne sera plus affiché :</p>
+          <p className="text-sm text-emerald-900">{temp.created ? 'Compte créé. ' : ''}Mot de passe provisoire de <b>{temp.name}</b> ({normalizeCiPhone(temp.phone) ?? temp.phone}) — notez-le, il ne sera plus affiché :</p>
           <p className="mt-1 font-mono text-2xl font-extrabold tracking-widest text-emerald-900 select-all">{temp.password}</p>
           <button onClick={() => setTemp(undefined)} className="mt-2 text-xs font-semibold text-emerald-800 underline">J'ai noté le mot de passe</button>
         </div>

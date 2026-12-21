@@ -175,3 +175,12 @@ et l'initiale du nom, jamais le numéro de téléphone. Les étoiles apparaissen
 Modération : **Admin → Avis clients** (`/admin/avis`). Les avis sont publiés tout de suite ; un visiteur peut « Signaler »
 un avis, qui remonte en tête de la liste. L'administration peut le masquer, le republier ou le supprimer.
 Nouvelle table D1 `reviews`, créée automatiquement. Aucun nouveau secret.
+
+## Comptes créés par l'administration, déconnexion générale (version 16)
+- **Agents** : c'est l'administratrice qui crée leur compte, dans Admin → Comptes (ou Admin → Agents) : nom + numéro.
+  Un mot de passe provisoire s'affiche une fois ; l'agent se connecte sur `/agent` avec son numéro et ce mot de passe,
+  puis le change dans « Mon compte ». (L'ancienne activation par code reste acceptée par le service.)
+- **Administration** : même formulaire, type « Administration » (pour une autre personne de l'équipe).
+- **Patients** : ils créent eux-mêmes leur compte (« Se connecter » → « Créer un compte »).
+- **Déconnecter tout le monde** : bouton rouge dans Admin → Comptes. Toutes les connexions sont fermées sur tous les
+  téléphones, sauf celle de l'administratrice qui appuie.

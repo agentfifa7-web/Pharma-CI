@@ -60,3 +60,6 @@ export const myMissions = (token: string) => call<{ missions: Mission[] }>('/aut
 export const listUsers = (adminCode: string) => call<{ users: AccountUser[] }>('/users', { adminCode })
 export const updateUser = (adminCode: string, id: string, change: { active?: boolean; resetPassword?: boolean }) =>
   call<{ user: AccountUser; temporaryPassword?: string }>(`/users/${encodeURIComponent(id)}`, { adminCode, method: 'PUT', body: JSON.stringify(change) })
+export const createAccount = (adminCode: string, role: 'agent' | 'admin', name: string, phone: string) =>
+  call<{ user: AccountUser; temporaryPassword: string }>('/users', { adminCode, method: 'POST', body: JSON.stringify({ role, name, phone }) })
+export const logoutEveryone = (adminCode: string) => call<{ closed: number }>('/users/logout-all', { adminCode, method: 'POST' })

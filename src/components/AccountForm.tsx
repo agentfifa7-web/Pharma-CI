@@ -71,7 +71,7 @@ export default function AccountForm({
       void logoutRemote(account.token)
       return setError(
         requireRole === 'agent'
-          ? `Ce numéro a un compte ${ROLE_LABEL[account.user.role].toLowerCase()}, pas un compte agent. Première connexion d'un agent : onglet « Première connexion » avec le code remis par PHARMA CI.`
+          ? `Ce numéro a un compte ${ROLE_LABEL[account.user.role].toLowerCase()}, pas un compte agent. Les comptes agents sont créés par l'administration PHARMA CI.`
           : "Ce compte n'est pas un compte administrateur.",
       )
     }

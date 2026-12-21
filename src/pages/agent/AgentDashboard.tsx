@@ -33,7 +33,7 @@ export default function AgentDashboard() {
       <div className="mx-auto max-w-4xl">
         <PageHeader title="PHARMA CI AGENT" subtitle="Tableau de bord de l'agent" icon={<Bike size={22} />} />
         <Notice tone="blue" icon={<Info size={16} />} className="mb-4">
-          Deux étapes pour recevoir les missions des patients sur ce téléphone : <b>1.</b> connectez-vous à votre compte agent (la première fois, avec le code d'activation remis par PHARMA CI), <b>2.</b> complétez votre profil (zone, véhicule).
+          Deux étapes pour recevoir les missions des patients sur ce téléphone : <b>1.</b> connectez-vous avec le numéro et le mot de passe donnés par l'administration PHARMA CI, <b>2.</b> complétez votre profil (zone, véhicule).
         </Notice>
         <AccessCard code={agentCode} error={syncError} />
         {agentCode && !syncError && <ProfileCard agent={agent} />}
