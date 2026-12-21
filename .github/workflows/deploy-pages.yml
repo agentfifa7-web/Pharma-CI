@@ -46,8 +46,15 @@ jobs:
         run: |
           if [ -s public/CNAME ]; then BASE=/; else BASE=/${{ github.event.repository.name }}/; fi
           npx tsc -b && npx vite build --base="$BASE"
-      - name: Routage SPA (liens directs)
-        run: cp dist/index.html dist/404.html
+          echo "BASE_PATH=$BASE" >> "$GITHUB_ENV"
+      # Une page par adresse (titre, description, aperçu de partage), sitemap.xml, robots.txt et 404.html,
+      # pour que les liens directs répondent normalement et que Google référence chaque page.
+      - name: Référencement (pages, sitemap, robots.txt)
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          if [ ! -s public/CNAME ] && [ -z "$SITE_URL" ]; then export SITE_URL="https://${{ github.repository_owner }}.github.io"; fi
+          node scripts/seo/prerender.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

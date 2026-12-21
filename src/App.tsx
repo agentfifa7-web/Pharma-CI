@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AdminLayout, AgentLayout, PatientLayout } from './components/Layouts'
+import { RouteTitle } from './lib/seo'
 
 const Home = lazy(() => import('./pages/patient/Home'))
 const Medications = lazy(() => import('./pages/patient/Medications'))
@@ -60,6 +61,7 @@ const AdminAccounts = lazy(() => import('./pages/admin/AdminAccounts'))
 export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+      <RouteTitle />
       <Suspense fallback={<div className="grid min-h-dvh place-items-center text-sm text-slate-400">Chargement…</div>}>
       <Routes>
         <Route element={<PatientLayout />}>
