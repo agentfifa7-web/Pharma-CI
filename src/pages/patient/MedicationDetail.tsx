@@ -1,3 +1,4 @@
+import { usePageTitle } from '../../lib/seo'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AlertTriangle, Bot, ChevronRight, ExternalLink, FileText, MapPin, MessageCircle, Pill, ShieldCheck, Tag } from 'lucide-react'
@@ -45,6 +46,7 @@ const CMU_BG = { pris_en_charge: 'from-emerald-50 to-white border-emerald-200', 
 export default function MedicationDetail() {
   const { id } = useParams()
   const m = medById(id)
+  usePageTitle(m ? `${m.brand} : prix en Côte d'Ivoire` : undefined)
 
   if (!m) {
     return (

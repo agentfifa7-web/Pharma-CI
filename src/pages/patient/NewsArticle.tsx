@@ -1,3 +1,4 @@
+import { usePageTitle } from '../../lib/seo'
 import { Link, useParams } from 'react-router-dom'
 import { Calendar, ExternalLink, Newspaper, Share2 } from 'lucide-react'
 import { NEWS, newsById } from '../../data/news'
@@ -7,6 +8,7 @@ import { Badge, Button, ButtonLink, EmptyState, Notice, PageHeader } from '../..
 export default function NewsArticle() {
   const { id } = useParams()
   const a = newsById(id)
+  usePageTitle(a?.title)
 
   if (!a) {
     return (

@@ -1,3 +1,4 @@
+import { usePageTitle } from '../../lib/seo'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
@@ -26,6 +27,7 @@ export default function PharmacyDetail() {
   const { id } = useParams()
   const all = usePharmacies()
   const p = all.find((x) => x.id === id)
+  usePageTitle(p ? [p.name, [p.commune, p.city !== p.commune ? p.city : ''].filter(Boolean).join(', ')].filter(Boolean).join(' — ') : undefined)
   const fav = useStore((s) => (id ? s.favorites.includes(id) : false))
   const toggleFavorite = useStore((s) => s.toggleFavorite)
   const position = useStore((s) => s.user.position)
