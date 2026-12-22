@@ -137,9 +137,9 @@ function AccountButton() {
 
 function AppSwitcher() {
   const { pathname } = useLocation()
-  const isAdmin = useStore((s) => !!s.adminCode)
+  // Seul un compte administrateur connecté voit le bouton Admin ; le public ne le voit jamais (l'admin entre par /admin).
+  const isAdmin = useStore((s) => s.account?.user.role === 'admin')
   const current = pathname.startsWith('/agent') ? 'agent' : pathname.startsWith('/admin') ? 'admin' : 'patient'
-  // Le bouton Admin n'apparaît que sur l'appareil de l'administratrice (code administrateur validé).
   const apps = [
     { k: 'patient', to: '/', label: 'Patient' },
     { k: 'agent', to: '/agent', label: 'Agent' },
@@ -157,7 +157,10 @@ function AppSwitcher() {
 }
 
 export function PatientLayout() {
-  const isAdmin = useStore((s) => !!s.adminCode)
+  // Seul un compte administrateur connecté voit le bouton Admin ; le public ne le voit jamais (l'admin entre par /admin).
+  const isAdmin = useStore((s) => s.account?.user.role === 'admin')
+  // Le bouton « Moi » (profil actif) n'apparaît qu'une fois connecté ; avant, « Se connecter » le remplace.
+  const signedIn = useStore((s) => !!s.account)
   const unread = useStore((s) => s.notifications.filter((n) => !n.read).length)
   const activeMissions = useStore((s) => s.missions.filter((m) => !['livree', 'annulee'].includes(m.status)).length)
   const [menu, setMenu] = useState(false)
@@ -186,7 +189,7 @@ export function PatientLayout() {
             {unread > 0 && <span className="absolute top-1 right-1 grid h-4 min-w-4 place-items-center rounded-full bg-accent-500 px-1 text-[10px] font-bold text-white">{unread}</span>}
           </Link>
           <AccountButton />
-          <ProfileSwitcher />
+          {signedIn && <ProfileSwitcher />}
         </div>
       </header>
 
