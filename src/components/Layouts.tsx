@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   AlertTriangle, BarChart3, Bell, Bike, BookOpen, Bot, Building2, Camera, ChevronDown, ClipboardList, Download, FileText, Headset, Home, LayoutDashboard,
-  Lock, LogIn, LogOut, Map, UserCog, MapPin, Menu, MessageCircle, Newspaper, Pill, ScanLine, Shield, ShieldAlert, Siren, Stethoscope, Truck, User, Users, Wallet, X,
+  Lock, LogIn, LogOut, Map, PanelLeftClose, PanelLeftOpen, UserCog, MapPin, Menu, MessageCircle, Newspaper, Pill, ScanLine, Shield, ShieldAlert, Siren, Stethoscope, Truck, User, Users, Wallet, X,
   MessageSquareText,
 } from 'lucide-react'
 import { useActiveProfile, useStore } from '../store/useStore'
@@ -255,12 +255,40 @@ export function PatientLayout() {
   )
 }
 
+function ConsoleLink({ item, dark, collapsed, onClick }: { item: NavItem; dark?: boolean; collapsed?: boolean; onClick?: () => void }) {
+  return (
+    <NavLink
+      to={item.to}
+      end={item.end}
+      onClick={onClick}
+      title={collapsed ? item.label : undefined}
+      className={({ isActive }) =>
+        cx('flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition', collapsed && 'justify-center px-0',
+          isActive ? (dark ? 'bg-white text-ink' : 'bg-brand-50 text-brand-700') : dark ? 'text-white/70 hover:bg-white/10 hover:text-white' : 'text-slate-600 hover:bg-slate-100')
+      }
+    >
+      <span className="shrink-0">{item.icon}</span>
+      {!collapsed && <span className="truncate">{item.label}</span>}
+    </NavLink>
+  )
+}
+
 function ConsoleLayout({ suffix, nav, dark, admin }: { suffix: string; nav: NavItem[]; dark?: boolean; admin?: boolean }) {
   const adminCode = useStore((s) => s.adminCode)
   const setAdminCode = useStore((s) => s.setAdminCode)
   const account = useStore((s) => s.account)
   const signOut = useStore((s) => s.signOut)
   const locked = admin && !adminCode
+  // L'administration a un menu vertical à gauche (repliable) ; l'app Agent garde ses onglets en haut.
+  const sideMenu = !!admin && !locked
+  const [menu, setMenu] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('pharma-admin-menu') === 'reduit')
+  const toggleCollapsed = () => {
+    setCollapsed((c) => {
+      localStorage.setItem('pharma-admin-menu', c ? 'ouvert' : 'reduit')
+      return !c
+    })
+  }
   // Déconnexion : le compte connecté (agent ou administration), ou l'ancien code administrateur.
   const showLogout = admin ? !!adminCode : !!account && account.user.role !== 'patient'
   const logout = () => {
@@ -272,7 +300,10 @@ function ConsoleLayout({ suffix, nav, dark, admin }: { suffix: string; nav: NavI
       <Simulation />
       <DemoBanner />
       <header className={cx('sticky top-0 z-[900] border-b backdrop-blur-lg', dark ? 'border-white/10 bg-ink/95 text-white' : 'border-slate-200/70 bg-white/85')}>
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4">
+        <div className={cx('mx-auto flex h-16 items-center gap-3 px-4', sideMenu ? 'max-w-[100rem]' : 'max-w-7xl')}>
+          {sideMenu && (
+            <button className="rounded-lg p-1.5 hover:bg-white/10 lg:hidden" onClick={() => setMenu(true)} aria-label="Ouvrir le menu"><Menu size={22} /></button>
+          )}
           <div className={dark ? '[&_span]:text-white' : ''}><Logo suffix={suffix} /></div>
           <div className="flex-1" />
           <div className={dark ? 'text-ink' : ''}><AppSwitcher /></div>
@@ -281,7 +312,7 @@ function ConsoleLayout({ suffix, nav, dark, admin }: { suffix: string; nav: NavI
             <button onClick={logout} title="Se déconnecter de cet appareil" aria-label="Se déconnecter" className={cx('rounded-full p-2', dark ? 'hover:bg-white/10' : 'hover:bg-slate-100')}><LogOut size={16} /></button>
           )}
         </div>
-        {!locked && <nav className="scrollbar-none mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 pb-2">
+        {!locked && !sideMenu && <nav className="scrollbar-none mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 pb-2">
           {nav.map((i) => (
             <NavLink
               key={i.to}
@@ -297,7 +328,39 @@ function ConsoleLayout({ suffix, nav, dark, admin }: { suffix: string; nav: NavI
           ))}
         </nav>}
       </header>
-      <main className="mx-auto max-w-7xl px-4 pt-5 pb-16">{admin ? <AdminGate><Outlet /></AdminGate> : <Outlet />}</main>
+
+      {sideMenu ? (
+        <div className="mx-auto flex max-w-[100rem] gap-6 px-4">
+          {/* Menu vertical à gauche (ordinateur) */}
+          <aside className={cx('sticky top-20 my-4 hidden h-[calc(100dvh-6rem)] shrink-0 flex-col rounded-2xl bg-ink p-2 text-white shadow-lg transition-all lg:flex', collapsed ? 'w-16' : 'w-60')}>
+            <button
+              onClick={toggleCollapsed}
+              title={collapsed ? 'Agrandir le menu' : 'Réduire le menu'}
+              className={cx('mb-2 flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-bold uppercase tracking-wider text-white/50 hover:bg-white/10 hover:text-white', collapsed && 'justify-center px-0')}
+            >
+              {collapsed ? <PanelLeftOpen size={18} /> : <><PanelLeftClose size={18} /> Menu</>}
+            </button>
+            <nav className="scrollbar-none flex-1 space-y-1 overflow-y-auto">
+              {nav.map((i) => <ConsoleLink key={i.to} item={i} dark collapsed={collapsed} />)}
+            </nav>
+          </aside>
+          <main className="min-w-0 flex-1 pt-5 pb-16">{admin ? <AdminGate><Outlet /></AdminGate> : <Outlet />}</main>
+        </div>
+      ) : (
+        <main className="mx-auto max-w-7xl px-4 pt-5 pb-16">{admin ? <AdminGate><Outlet /></AdminGate> : <Outlet />}</main>
+      )}
+
+      {/* Menu vertical sur téléphone : s'ouvre avec le bouton ☰ */}
+      {sideMenu && menu && (
+        <div className="fixed inset-0 z-[1200] bg-ink/40 lg:hidden" onClick={() => setMenu(false)}>
+          <div className="h-full w-72 max-w-[85vw] overflow-y-auto bg-ink p-3 text-white" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-4 flex items-center justify-between [&_span]:text-white"><Logo suffix={suffix} /><button onClick={() => setMenu(false)} className="p-1" aria-label="Fermer le menu"><X /></button></div>
+            <nav className="space-y-1">
+              {nav.map((i) => <ConsoleLink key={i.to} item={i} dark onClick={() => setMenu(false)} />)}
+            </nav>
+          </div>
+        </div>
+      )}
       {!admin && <InstallBanner />}
     </div>
   )
@@ -324,20 +387,20 @@ export function AdminLayout() {
       dark
       admin
       nav={[
-        { to: '/admin', label: 'Command Center', icon: <LayoutDashboard size={16} />, end: true },
-        { to: '/admin/missions', label: 'Missions', icon: <Truck size={16} /> },
-        { to: '/admin/paiements', label: 'Paiements Wave', icon: <Wallet size={16} /> },
-        { to: '/admin/ordonnances', label: 'Ordonnances', icon: <FileText size={16} /> },
-        { to: '/admin/agents', label: 'Agents', icon: <Bike size={16} /> },
-        { to: '/admin/comptes', label: 'Comptes', icon: <UserCog size={16} /> },
-        { to: '/admin/pharmacies', label: 'Pharmacies', icon: <MapPin size={16} /> },
-        { to: '/admin/assurances', label: 'Assurances', icon: <Shield size={16} /> },
-        { to: '/admin/support', label: 'Support', icon: <Headset size={16} /> },
-        { to: '/admin/avis', label: 'Avis clients', icon: <MessageSquareText size={16} /> },
-        { to: '/admin/fraude', label: 'Anti-fraude', icon: <ShieldAlert size={16} /> },
-        { to: '/admin/data', label: 'PHARMA DATA', icon: <BarChart3 size={16} /> },
-        { to: '/admin/contenus', label: 'Contenus', icon: <Newspaper size={16} /> },
-        { to: '/admin/securite', label: 'Sécurité', icon: <Lock size={16} /> },
+        { to: '/admin', label: 'Command Center', icon: <LayoutDashboard size={18} />, end: true },
+        { to: '/admin/missions', label: 'Missions', icon: <Truck size={18} /> },
+        { to: '/admin/paiements', label: 'Paiements Wave', icon: <Wallet size={18} /> },
+        { to: '/admin/ordonnances', label: 'Ordonnances', icon: <FileText size={18} /> },
+        { to: '/admin/agents', label: 'Agents', icon: <Bike size={18} /> },
+        { to: '/admin/comptes', label: 'Comptes', icon: <UserCog size={18} /> },
+        { to: '/admin/pharmacies', label: 'Pharmacies', icon: <MapPin size={18} /> },
+        { to: '/admin/assurances', label: 'Assurances', icon: <Shield size={18} /> },
+        { to: '/admin/support', label: 'Support', icon: <Headset size={18} /> },
+        { to: '/admin/avis', label: 'Avis clients', icon: <MessageSquareText size={18} /> },
+        { to: '/admin/fraude', label: 'Anti-fraude', icon: <ShieldAlert size={18} /> },
+        { to: '/admin/data', label: 'PHARMA DATA', icon: <BarChart3 size={18} /> },
+        { to: '/admin/contenus', label: 'Contenus', icon: <Newspaper size={18} /> },
+        { to: '/admin/securite', label: 'Sécurité', icon: <Lock size={18} /> },
       ]}
     />
   )
