@@ -59,6 +59,7 @@ const AdminSupport = lazy(() => import('./pages/admin/AdminSupport'))
 const AdminReviews = lazy(() => import('./pages/admin/AdminReviews'))
 const AdminSecurity = lazy(() => import('./pages/admin/AdminSecurity'))
 const AdminAccounts = lazy(() => import('./pages/admin/AdminAccounts'))
+const AdminPatients = lazy(() => import('./pages/admin/AdminPatients'))
 
 export default function App() {
   return (
@@ -116,6 +117,7 @@ export default function App() {
           <Route path="paiements" element={<AdminPayments />} />
           <Route path="ordonnances" element={<AdminPrescriptions />} />
           <Route path="agents" element={<AdminAgents />} />
+          <Route path="patients" element={<AdminPatients />} />
           <Route path="comptes" element={<AdminAccounts />} />
           <Route path="pharmacies" element={<AdminPharmacies />} />
           <Route path="fraude" element={<AdminFraud />} />

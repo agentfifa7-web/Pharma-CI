@@ -394,6 +394,7 @@ export function AdminLayout() {
         { to: '/admin/missions', label: 'Missions', icon: <Truck size={18} /> },
         { to: '/admin/paiements', label: 'Paiements Wave', icon: <Wallet size={18} /> },
         { to: '/admin/ordonnances', label: 'Ordonnances', icon: <FileText size={18} /> },
+        { to: '/admin/patients', label: 'Patients', icon: <Users size={18} /> },
         { to: '/admin/agents', label: 'Agents', icon: <Bike size={18} /> },
         { to: '/admin/comptes', label: 'Comptes', icon: <UserCog size={18} /> },
         { to: '/admin/pharmacies', label: 'Pharmacies', icon: <MapPin size={18} /> },

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { Activity, Ban, Bike, CheckCircle2, Copy, FileText, LayoutDashboard, MapPin, ShieldAlert, Wallet } from 'lucide-react'
+import { Activity, Bike, CheckCircle2, Copy, FileText, LayoutDashboard, MapPin, ShieldAlert, Wallet } from 'lucide-react'
 import { MISSION_LABEL, useStore } from '../../store/useStore'
 import { PHARMACIES } from '../../data/pharmacies'
 import { MISSION_TONE, missionAgent } from '../../data/statusUi'
@@ -12,22 +12,27 @@ import { DataTable, Panel, Td } from './adminKit'
 
 const SEVERITY_TONE = { faible: 'slate', moyenne: 'orange', elevee: 'red' } as const
 
-const MODULES: { emoji: string; label: string; to?: string }[] = [
+const MODULES: { emoji: string; label: string; to: string }[] = [
   { emoji: '🚚', label: 'Missions', to: '/admin/missions' },
-  { emoji: '👥', label: 'Patients' },
+  { emoji: '👥', label: 'Patients', to: '/admin/patients' },
   { emoji: '🛵', label: 'Agents', to: '/admin/agents' },
+  { emoji: '🔑', label: 'Comptes', to: '/admin/comptes' },
   { emoji: '🏥', label: 'Pharmacies référencées', to: '/admin/pharmacies' },
   { emoji: '📄', label: 'Ordonnances', to: '/admin/ordonnances' },
-  { emoji: '💳', label: 'Paiements', to: '/admin/missions#paiements' },
+  { emoji: '💳', label: 'Paiements Wave', to: '/admin/paiements' },
   { emoji: '📦', label: 'Livraisons', to: '/admin/missions' },
-  { emoji: '⚠️', label: 'Incidents', to: '/admin/fraude' },
   { emoji: '↩️', label: 'Remboursements', to: '/admin/missions#paiements' },
+  { emoji: '⚠️', label: 'Incidents', to: '/admin/fraude' },
+  { emoji: '🎧', label: 'Support', to: '/admin/support' },
+  { emoji: '⭐', label: 'Avis clients', to: '/admin/avis' },
+  { emoji: '📊', label: 'PHARMA DATA', to: '/admin/data' },
   { emoji: '🚨', label: 'Alertes', to: '/admin/contenus?tab=alertes' },
   { emoji: '💊', label: 'Médicaments', to: '/admin/contenus?tab=medicaments' },
   { emoji: '🛡️', label: 'CMU', to: '/admin/contenus?tab=cmu' },
-  { emoji: '🏦', label: 'Assurances', to: '/admin/contenus?tab=assurances' },
+  { emoji: '🏦', label: 'Assurances', to: '/admin/assurances' },
   { emoji: '📰', label: 'Actualités', to: '/admin/contenus?tab=actualites' },
   { emoji: '⚖️', label: 'Réglementation', to: '/admin/contenus?tab=reglementation' },
+  { emoji: '🔒', label: 'Sécurité', to: '/admin/securite' },
 ]
 
 export default function AdminDashboard() {
@@ -124,18 +129,11 @@ export default function AdminDashboard() {
 
       <h2 className="mb-3 text-base font-bold">Modules</h2>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {MODULES.map((m) =>
-          m.to ? (
-            <Link key={m.label} to={m.to} className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 text-sm font-semibold shadow-sm transition hover:border-brand-200 hover:shadow-md">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-50 text-xl">{m.emoji}</span>{m.label}
-            </Link>
-          ) : (
-            <div key={m.label} className="flex items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white/60 p-3 text-sm font-semibold text-slate-500" title="Nécessite le backend (données personnelles)">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-50 text-xl grayscale">{m.emoji}</span>
-              <span>{m.label}<span className="block text-[11px] font-medium text-slate-400"><Ban size={10} className="inline" /> backend requis</span></span>
-            </div>
-          ),
-        )}
+        {MODULES.map((m) => (
+          <Link key={m.label} to={m.to} className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 text-sm font-semibold shadow-sm transition hover:border-brand-200 hover:shadow-md">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-50 text-xl">{m.emoji}</span>{m.label}
+          </Link>
+        ))}
       </div>
     </div>
   )
