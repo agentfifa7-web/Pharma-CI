@@ -94,7 +94,7 @@ export default function AdminAccounts() {
     setError('')
     const s = useStore.getState()
     // Les copies gardées sur ce téléphone disparaissent aussi.
-    if (withTests) useStore.setState({ missions: s.missions.filter((m) => !m.remote) })
+    if (withTests) s.dropMissions((m) => !!m.remote)
     useStore.setState({ agents: [] })
     setInfo(`Effacé : ${r.comptes} compte(s), ${r.agents} agent(s)${withTests ? `, ${r.missions} commande(s), ${r.tickets} signalement(s)` : ''}. Les comptes administration sont gardés.`)
     void load()

@@ -1,5 +1,5 @@
 import { useStore } from '../store/useStore'
-import { fetchIdentity, fetchMission, listAgents, listMissions } from './sync'
+import { fetchIdentity, fetchMission, fetchMissionsPurgedAt, listAgents, listMissions } from './sync'
 import { isMissionActive } from '../data/statusUi'
 import { fetchMe, myMissions } from './auth'
 
@@ -8,16 +8,20 @@ export const SYNC_EVERY_MS = 8_000
 const AGENT_HEARTBEAT_MS = 120_000
 let checkedCode = ''
 let checkedAccount = ''
+let purgeCheckedAt = 0
+const PURGE_CHECK_MS = 60_000
 
 /** Synchronisation avec la base partagée : missions du patient, missions et agents (code agent), envois en attente. */
 export async function syncOnce() {
   await checkAccount()
+  await checkPurge()
   const s = useStore.getState()
   for (const m of s.missions) if (m.remote && m.syncPending) void s.syncMission(m.id)
   for (const m of s.missions) {
     if (!m.remote || !m.token || !isMissionActive(m)) continue
     const fresh = await fetchMission(m.id, { token: m.token })
     if (fresh) useStore.getState().applyRemoteMission(fresh)
+    else if (fresh === null) useStore.getState().dropMissions((x) => x.id === m.id)
   }
   if (!s.agentCode) return
   // Code personnel : ce téléphone prend l'identité de l'agent créé par l'administration (vérifié une fois par code).
@@ -65,4 +69,19 @@ async function checkAccount() {
     const res = await myMissions(account.token)
     if (res.ok) useStore.getState().importOwnMissions(res.missions)
   }
+}
+
+/**
+ * Commandes effacées par l'administration (Admin → Comptes → Tout effacer) : les copies gardées sur ce téléphone
+ * (patient, agent ou admin) disparaissent aussi. Vérifié au plus une fois par minute.
+ */
+async function checkPurge() {
+  if (Date.now() - purgeCheckedAt < PURGE_CHECK_MS) return
+  purgeCheckedAt = Date.now()
+  const at = await fetchMissionsPurgedAt()
+  const st = useStore.getState()
+  if (!at || st.missionsPurgedAt === at) return
+  const limit = new Date(at).getTime()
+  st.dropMissions((m) => !!m.remote && new Date(m.createdAt).getTime() <= limit)
+  useStore.setState({ missionsPurgedAt: at })
 }

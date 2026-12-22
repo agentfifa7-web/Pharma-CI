@@ -78,9 +78,11 @@ export async function updateMission(m: Mission, auth: SyncAuth, otp?: string): P
   }
 }
 
-export async function fetchMission(id: string, auth: SyncAuth): Promise<Mission | undefined> {
+/** Mission à jour ; null si le service ne la connaît plus (effacée par l'administration) ; undefined si pas de réponse. */
+export async function fetchMission(id: string, auth: SyncAuth): Promise<Mission | null | undefined> {
   try {
     const { status, body } = await call(`/missions/${encodeURIComponent(id)}`, { headers: headers(auth) })
+    if (status === 404) return null
     return status === 200 ? (body.mission as Mission) : undefined
   } catch {
     return undefined
@@ -333,5 +335,17 @@ export async function decidePayment(adminCode: string, missionId: string, decisi
     return status === 200 ? { ok: true } : { ok: false, error: typeof body.error === 'string' ? body.error : `Erreur ${status}` }
   } catch {
     return { ok: false, error: 'Pas de connexion' }
+  }
+}
+
+/** Date du dernier effacement des commandes par l'administration (service v18), ou undefined. */
+export async function fetchMissionsPurgedAt(): Promise<string | undefined> {
+  if (!SERVICE_URL) return undefined
+  try {
+    const res = await fetch(SERVICE_URL, { signal: AbortSignal.timeout(10_000) })
+    const info = (await res.json()) as { missionsPurgedAt?: string }
+    return typeof info.missionsPurgedAt === 'string' ? info.missionsPurgedAt : undefined
+  } catch {
+    return undefined
   }
 }

@@ -64,5 +64,5 @@ export const createAccount = (adminCode: string, role: 'agent' | 'admin', name: 
   call<{ user: AccountUser; temporaryPassword: string }>('/users', { adminCode, method: 'POST', body: JSON.stringify({ role, name, phone }) })
 export const logoutEveryone = (adminCode: string) => call<{ closed: number }>('/users/logout-all', { adminCode, method: 'POST' })
 export const deleteUser = (adminCode: string, id: string) => call<object>(`/users/${encodeURIComponent(id)}`, { adminCode, method: 'DELETE' })
-export const purgeAccounts = (adminCode: string, essais: boolean) =>
-  call<{ comptes: number; agents: number; missions: number; tickets: number }>('/users/purge', { adminCode, method: 'POST', body: JSON.stringify({ essais }) })
+export const purgeAccounts = (adminCode: string, essais: boolean, comptes = true) =>
+  call<{ comptes: number; agents: number; missions: number; tickets: number }>('/users/purge', { adminCode, method: 'POST', body: JSON.stringify({ essais, comptes }) })

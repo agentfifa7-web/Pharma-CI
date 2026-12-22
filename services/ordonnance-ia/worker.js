@@ -27,7 +27,7 @@
  */
 
 const DEFAULT_ORIGINS = ['https://www.pharma-ci.org', 'https://pharma-ci.org', 'https://agentfifa7-web.github.io', 'http://localhost:5173', 'http://localhost:4173']
-const VERSION = 17
+const VERSION = 18
 const MAX_FILES = 6
 const MAX_BYTES = 12 * 1024 * 1024 // total des fichiers (base64 décodé)
 const MIME_OK = /^(image\/(jpeg|png|webp|heic|heif)|application\/pdf)$/
@@ -185,6 +185,16 @@ export default {
     }
     if (request.method === 'GET') {
       const info = { ok: true, service: 'PHARMA CI — lecture des ordonnances', version: VERSION, configured: !!env.GEMINI_API_KEY, missions: !!env.DB, agentCode: !!env.AGENT_CODE, adminCode: !!env.ADMIN_CODE }
+      // Date du dernier effacement des commandes par l'administration : chaque téléphone retire alors ses copies.
+      if (env.DB) {
+        try {
+          await ensureSchema(env.DB)
+          const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'missions_effacees'").first()
+          if (row) info.missionsPurgedAt = row.value
+        } catch {
+          // la base n'est pas indispensable pour cette réponse
+        }
+      }
       // https://…workers.dev/?diagnostic : vérifie la clé et la disponibilité de chaque modèle (petite question texte).
       // Le diagnostic lance de vrais appels à Gemini : réservé à l'administratrice (?diagnostic=<code admin>).
       const diagnostic = url.searchParams.has('diagnostic') && !!env.ADMIN_CODE && (url.searchParams.get('diagnostic') === env.ADMIN_CODE || (await isAdmin(request, env)))
@@ -1029,7 +1039,7 @@ async function handlePayment(request, env, url, json) {
  *                        personne de l'administration) → { user, temporaryPassword } (montré une seule fois)
  *  POST /users/logout-all  déconnecte tous les comptes sur tous les téléphones (sauf la session qui le demande) — administration
  *  DELETE /users/:id    supprime un compte (et ses avis ; un agent perd aussi son accès) — administration, pas son propre compte
- *  POST /users/purge    { essais?: boolean } supprime tous les comptes patients et agents (les comptes administration restent) ;
+ *  POST /users/purge    { essais?: boolean, comptes?: false } supprime tous les comptes patients et agents (les comptes administration restent) ;
  *                        avec essais : supprime aussi toutes les commandes et tous les signalements au support — administration
  *
  * La session (« pcs_… ») s'envoie aussi à la place d'un code dans X-Agent-Code / X-Admin-Code : les écrans
@@ -1274,17 +1284,21 @@ async function handleUsers(request, env, url, json) {
   })()
   if (request.method === 'POST' && id === 'purge') {
     const body = await request.json().catch(() => null)
-    const { results } = await env.DB.prepare("SELECT id, agent_id FROM users WHERE role != 'admin'").all()
+    // { comptes: false, essais: true } : seulement les commandes et signalements (les comptes restent).
+    const withAccounts = body?.comptes !== false
+    const { results } = withAccounts ? await env.DB.prepare("SELECT id, agent_id FROM users WHERE role != 'admin'").all() : { results: [] }
     await removeUsers(results)
     // Agents créés avant les comptes (anciens codes, fiches sans compte) : retirés aussi.
-    const codes = await env.DB.prepare('DELETE FROM codes').run()
-    await env.DB.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('commun_ferme', '1', ?) ON CONFLICT(key) DO UPDATE SET updated_at = excluded.updated_at").bind(Date.now()).run()
-    const agents = await env.DB.prepare('DELETE FROM agents').run()
+    const codes = withAccounts ? await env.DB.prepare('DELETE FROM codes').run() : { meta: { changes: 0 } }
+    if (withAccounts) await env.DB.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('commun_ferme', '1', ?) ON CONFLICT(key) DO UPDATE SET updated_at = excluded.updated_at").bind(Date.now()).run()
+    const agents = withAccounts ? await env.DB.prepare('DELETE FROM agents').run() : { meta: { changes: 0 } }
     let missions = 0
     let tickets = 0
     if (body?.essais) {
       missions = (await env.DB.prepare('DELETE FROM missions').run()).meta?.changes ?? 0
       tickets = (await env.DB.prepare('DELETE FROM tickets').run()).meta?.changes ?? 0
+      const at = new Date().toISOString()
+      await env.DB.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('missions_effacees', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(at, Date.now()).run()
     }
     return json({ ok: true, comptes: results.length, agents: results.filter((u) => u.agent_id).length + Math.max(codes.meta?.changes ?? 0, agents.meta?.changes ?? 0), missions, tickets })
   }

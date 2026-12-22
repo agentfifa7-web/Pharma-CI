@@ -191,3 +191,9 @@ Admin → Comptes :
 - **Tout effacer sauf l'administration** (en bas, en rouge) : tapez EFFACER puis **Tout effacer**. Supprime tous les comptes
   patients et agents ; case cochée par défaut : supprime aussi toutes les commandes et tous les signalements au support
   (données d'essai). Les comptes administration restent. L'ancien code commun des agents reste refusé.
+
+## Missions effacées partout (version 18)
+- Admin → **Missions**, tout en bas : **Effacer toutes les missions** (tapez EFFACER). Les comptes ne sont pas touchés.
+- Après un effacement (ce bouton ou « Tout effacer » avec la case cochée), le service publie la date d'effacement : chaque
+  téléphone (patient, agent, admin) retire ses copies des missions dans la minute, et les ordonnances liées redeviennent utilisables.
+  Une mission que le service ne connaît plus (réponse 404) disparaît aussi du téléphone du patient.
