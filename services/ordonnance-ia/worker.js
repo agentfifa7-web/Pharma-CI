@@ -27,7 +27,7 @@
  */
 
 const DEFAULT_ORIGINS = ['https://www.pharma-ci.org', 'https://pharma-ci.org', 'https://agentfifa7-web.github.io', 'http://localhost:5173', 'http://localhost:4173']
-const VERSION = 16
+const VERSION = 17
 const MAX_FILES = 6
 const MAX_BYTES = 12 * 1024 * 1024 // total des fichiers (base64 décodé)
 const MIME_OK = /^(image\/(jpeg|png|webp|heic|heif)|application\/pdf)$/
@@ -524,7 +524,7 @@ async function agentIdentity(request, env) {
   if (row) return { role: 'agent', agentId: row.agent_id, name: row.name }
   if (env.AGENT_CODE && code === env.AGENT_CODE) {
     const personal = await env.DB.prepare('SELECT COUNT(*) AS n FROM codes WHERE active = 1').first()
-    if (!personal?.n) return { role: 'commun' }
+    if (!personal?.n && !(await sharedCodeClosed(env.DB))) return { role: 'commun' }
   }
   return null
 }
@@ -536,6 +536,11 @@ async function requireAgent(request, env, json) {
   if (who) return { who }
   if (request.headers.get('X-Agent-Code')) await recordFailure(request, env)
   return { response: json({ error: 'Code agent incorrect ou désactivé. Demandez votre code personnel à l’administration PHARMA CI.' }, 401) }
+}
+
+/** L'ancien code commun reste refusé une fois les comptes effacés par l'administration (même sans agent). */
+async function sharedCodeClosed(db) {
+  return !!(await db.prepare("SELECT 1 AS x FROM settings WHERE key = 'commun_ferme'").first())
 }
 
 async function handleMe(request, env, json) {
@@ -563,7 +568,7 @@ async function handleCodes(request, env, url, json) {
     const { results } = await env.DB.prepare('SELECT agent_id, name, active, created_at, revoked_at FROM codes ORDER BY created_at DESC').all()
     return json({
       codes: results.map((r) => ({ agentId: r.agent_id, name: r.name, active: !!r.active, createdAt: new Date(r.created_at).toISOString(), revokedAt: r.revoked_at ? new Date(r.revoked_at).toISOString() : undefined })),
-      sharedCodeAccepted: !!env.AGENT_CODE && !results.some((r) => r.active),
+      sharedCodeAccepted: !!env.AGENT_CODE && !results.some((r) => r.active) && !(await sharedCodeClosed(env.DB)),
     })
   }
   if (request.method === 'POST' && !id) {
@@ -1023,6 +1028,9 @@ async function handlePayment(request, env, url, json) {
  *  POST /users          { role: 'agent' | 'admin', name, phone } l'administration crée le compte d'un agent (ou d'une autre
  *                        personne de l'administration) → { user, temporaryPassword } (montré une seule fois)
  *  POST /users/logout-all  déconnecte tous les comptes sur tous les téléphones (sauf la session qui le demande) — administration
+ *  DELETE /users/:id    supprime un compte (et ses avis ; un agent perd aussi son accès) — administration, pas son propre compte
+ *  POST /users/purge    { essais?: boolean } supprime tous les comptes patients et agents (les comptes administration restent) ;
+ *                        avec essais : supprime aussi toutes les commandes et tous les signalements au support — administration
  *
  * La session (« pcs_… ») s'envoie aussi à la place d'un code dans X-Agent-Code / X-Admin-Code : les écrans
  * Agent et Admin existants fonctionnent sans autre changement. Mots de passe : PBKDF2-SHA256, 100 000 tours.
@@ -1248,6 +1256,45 @@ async function handleUsers(request, env, url, json) {
   }
   await ensureSchema(env.DB)
   const id = decodeURIComponent(url.pathname.split('/')[2] ?? '')
+  /** Supprime des comptes : sessions, avis, et pour un agent son accès (codes) et sa fiche (agents). */
+  const removeUsers = async (rows) => {
+    for (const u of rows) {
+      await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id).run()
+      await env.DB.prepare('DELETE FROM reviews WHERE user_id = ?').bind(u.id).run()
+      if (u.agent_id) {
+        await env.DB.prepare('DELETE FROM codes WHERE agent_id = ?').bind(u.agent_id).run()
+        await env.DB.prepare('DELETE FROM agents WHERE id = ?').bind(u.agent_id).run()
+      }
+      await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(u.id).run()
+    }
+  }
+  const caller = await (async () => {
+    const own = request.headers.get('X-Admin-Code') ?? ''
+    return isSessionToken(own) ? await sessionUser(env, own) : null
+  })()
+  if (request.method === 'POST' && id === 'purge') {
+    const body = await request.json().catch(() => null)
+    const { results } = await env.DB.prepare("SELECT id, agent_id FROM users WHERE role != 'admin'").all()
+    await removeUsers(results)
+    // Agents créés avant les comptes (anciens codes, fiches sans compte) : retirés aussi.
+    const codes = await env.DB.prepare('DELETE FROM codes').run()
+    await env.DB.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('commun_ferme', '1', ?) ON CONFLICT(key) DO UPDATE SET updated_at = excluded.updated_at").bind(Date.now()).run()
+    const agents = await env.DB.prepare('DELETE FROM agents').run()
+    let missions = 0
+    let tickets = 0
+    if (body?.essais) {
+      missions = (await env.DB.prepare('DELETE FROM missions').run()).meta?.changes ?? 0
+      tickets = (await env.DB.prepare('DELETE FROM tickets').run()).meta?.changes ?? 0
+    }
+    return json({ ok: true, comptes: results.length, agents: results.filter((u) => u.agent_id).length + Math.max(codes.meta?.changes ?? 0, agents.meta?.changes ?? 0), missions, tickets })
+  }
+  if (request.method === 'DELETE' && id) {
+    const row = await env.DB.prepare('SELECT id, agent_id FROM users WHERE id = ?').bind(id).first()
+    if (!row) return json({ error: 'Compte introuvable' }, 404)
+    if (caller?.id === id) return json({ error: 'Vous ne pouvez pas supprimer votre propre compte.' }, 400)
+    await removeUsers([row])
+    return json({ ok: true })
+  }
   if (request.method === 'POST' && id === 'logout-all') {
     // Tout le monde est déconnecté ; la session de l'administratrice qui appuie sur le bouton reste ouverte.
     const own = request.headers.get('X-Admin-Code') ?? ''

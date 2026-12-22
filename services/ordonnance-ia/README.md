@@ -184,3 +184,10 @@ Nouvelle table D1 `reviews`, créée automatiquement. Aucun nouveau secret.
 - **Patients** : ils créent eux-mêmes leur compte (« Se connecter » → « Créer un compte »).
 - **Déconnecter tout le monde** : bouton rouge dans Admin → Comptes. Toutes les connexions sont fermées sur tous les
   téléphones, sauf celle de l'administratrice qui appuie.
+
+## Effacer des comptes (version 17)
+Admin → Comptes :
+- **Supprimer** sur une ligne : supprime ce compte pour de bon (ses avis aussi ; un agent perd son accès).
+- **Tout effacer sauf l'administration** (en bas, en rouge) : tapez EFFACER puis **Tout effacer**. Supprime tous les comptes
+  patients et agents ; case cochée par défaut : supprime aussi toutes les commandes et tous les signalements au support
+  (données d'essai). Les comptes administration restent. L'ancien code commun des agents reste refusé.

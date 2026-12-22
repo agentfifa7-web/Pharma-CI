@@ -80,7 +80,7 @@ for (let i = 0; i < 10; i++) await call('POST', '/missions', { body: { mission: 
 r = await call('POST', '/missions', { body: { mission: { ...mission, id: 'MIS-ZZZZZZ' } } }); assert.equal(r.status, 429)
 // Diagnostic protégé
 r = await call('GET', '/?diagnostic'); assert.equal(r.body.base, undefined); assert.ok(r.body.diagnostic)
-r = await call('GET', '/?diagnostic=admin-secret'); assert.equal(typeof r.body.base, 'object'); assert.equal(r.body.version, 16)
+r = await call('GET', '/?diagnostic=admin-secret'); assert.equal(typeof r.body.base, 'object'); assert.equal(r.body.version, 17)
 
 // ---- Comptes de connexion ----
 ip = '4.4.4.4'
@@ -182,4 +182,22 @@ r = await call('POST', '/users/logout-all', { h: { 'X-Admin-Code': adm2 } }); as
 r = await call('GET', '/me', { h: { 'X-Agent-Code': ibTok } }); assert.equal(r.status, 401, 'agent déconnecté')
 r = await call('GET', '/admin-check', { h: { 'X-Admin-Code': adm3 } }); assert.equal(r.status, 401, 'autre session admin déconnectée')
 r = await call('GET', '/admin-check', { h: { 'X-Admin-Code': adm2 } }); assert.equal(r.status, 200, 'la session qui appuie reste ouverte')
+// ---- v17 : suppression des comptes ----
+ip = '4.4.4.9'
+r = await call('GET', '/users', { h: { 'X-Admin-Code': adm2 } }); const me = r.body.users.find((u) => u.phone === '0505050505')
+r = await call('DELETE', '/users/' + me.id, { h: { 'X-Admin-Code': adm2 } }); assert.equal(r.status, 400, 'pas son propre compte')
+r = await call('POST', '/auth/register', { body: { name: 'Test Un', phone: '0711111111', password: 'secret1' } }); const t1 = r.body.user
+r = await call('DELETE', '/users/' + t1.id, { h: { 'X-Admin-Code': 'nope' } }); assert.equal(r.status, 401)
+r = await call('DELETE', '/users/' + t1.id, { h: { 'X-Admin-Code': adm2 } }); assert.equal(r.status, 200)
+r = await call('POST', '/auth/login', { body: { phone: '0711111111', password: 'secret1' } }); assert.equal(r.status, 401)
+r = await call('POST', '/auth/register', { body: { name: 'Test Deux', phone: '0722222222', password: 'secret1' } }); assert.equal(r.status, 200)
+r = await call('POST', '/users', { body: { role: 'admin', name: 'Second admin', phone: '0533333333' }, h: { 'X-Admin-Code': adm2 } }); assert.equal(r.status, 200)
+r = await call('GET', '/missions', { h: { 'X-Agent-Code': 'admin-secret' } }); assert.ok(r.body.missions.length > 0)
+r = await call('POST', '/users/purge', { body: { essais: true }, h: { 'X-Admin-Code': adm2 } }); assert.equal(r.status, 200); assert.ok(r.body.comptes >= 2)
+r = await call('GET', '/users', { h: { 'X-Admin-Code': adm2 } }); assert.deepEqual(r.body.users.map((u) => u.role), ['admin', 'admin'])
+r = await call('GET', '/codes', { h: { 'X-Admin-Code': adm2 } }); assert.equal(r.body.codes.length, 0)
+r = await call('GET', '/agents', { h: { 'X-Agent-Code': 'admin-secret' } }); assert.equal(r.body.agents.length, 0)
+r = await call('GET', '/missions', { h: { 'X-Agent-Code': 'admin-secret' } }); assert.equal(r.body.missions.length, 0)
+r = await call('GET', '/missions', { h: { 'X-Agent-Code': 'commun123' } }); assert.equal(r.status, 401, 'ancien code commun toujours refusé')
+r = await call('GET', '/admin-check', { h: { 'X-Admin-Code': adm2 } }); assert.equal(r.status, 200, 'admin toujours connectée')
 console.log('TOUS LES TESTS OK', r.body)
