@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { KeyRound, LogOut, RefreshCw, ShieldOff, ShieldCheck, UserPlus, Users } from 'lucide-react'
+import { KeyRound, LogOut, RefreshCw, ShieldOff, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react'
 import { useStore } from '../../store/useStore'
-import { createAccount, listUsers, logoutEveryone, updateUser, ROLE_LABEL, type AccountRole, type AccountUser } from '../../lib/auth'
+import { createAccount, deleteUser, listUsers, logoutEveryone, purgeAccounts, updateUser, ROLE_LABEL, type AccountRole, type AccountUser } from '../../lib/auth'
 import { CI_PHONE_HINT, normalizeCiPhone } from '../../lib/phone'
 import { dateTimeFr } from '../../lib/format'
 import { Badge, Button, Card, Chips, EmptyState, Input, Notice, PageHeader, Select, Stat } from '../../components/ui'
@@ -24,6 +24,8 @@ export default function AdminAccounts() {
   const [newRole, setNewRole] = useState<'agent' | 'admin'>('agent')
   const [busy, setBusy] = useState(false)
   const [info, setInfo] = useState('')
+  const [withTests, setWithTests] = useState(true)
+  const [confirmWord, setConfirmWord] = useState('')
 
   const load = useCallback(async () => {
     if (!adminCode) return
@@ -75,6 +77,27 @@ export default function AdminAccounts() {
     if (!r.ok) return setError(r.error)
     setError('')
     setInfo(`C'est fait : ${r.closed} connexion(s) fermée(s). Tout le monde devra se reconnecter.`)
+  }
+
+  const remove = async (u: AccountUser) => {
+    if (!window.confirm(`Supprimer définitivement le compte de ${u.name} (${normalizeCiPhone(u.phone) ?? u.phone}) ? Cette action ne peut pas être annulée.`)) return
+    const r = await deleteUser(adminCode, u.id)
+    if (!r.ok) return setError(r.error)
+    setUsers((list) => list.filter((x) => x.id !== u.id))
+  }
+  const purge = async () => {
+    setBusy(true)
+    const r = await purgeAccounts(adminCode, withTests)
+    setBusy(false)
+    setConfirmWord('')
+    if (!r.ok) return setError(r.error)
+    setError('')
+    const s = useStore.getState()
+    // Les copies gardées sur ce téléphone disparaissent aussi.
+    if (withTests) useStore.setState({ missions: s.missions.filter((m) => !m.remote) })
+    useStore.setState({ agents: [] })
+    setInfo(`Effacé : ${r.comptes} compte(s), ${r.agents} agent(s)${withTests ? `, ${r.missions} commande(s), ${r.tickets} signalement(s)` : ''}. Les comptes administration sont gardés.`)
+    void load()
   }
 
   const count = (r: AccountRole) => users.filter((u) => u.role === r).length
@@ -146,6 +169,9 @@ export default function AdminAccounts() {
                 <div className="flex justify-end gap-1">
                   <button onClick={() => void reset(u)} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50"><KeyRound size={14} /> Mot de passe provisoire</button>
                   {u.id !== myId && (
+                    <button onClick={() => void remove(u)} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"><Trash2 size={14} /> Supprimer</button>
+                  )}
+                  {u.id !== myId && (
                     <button onClick={() => void toggle(u)} className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold ${u.active ? 'text-red-700 hover:bg-red-50' : 'text-emerald-700 hover:bg-emerald-50'}`}>
                       {u.active ? <><ShieldOff size={14} /> Désactiver</> : <><ShieldCheck size={14} /> Réactiver</>}
                     </button>
@@ -156,6 +182,22 @@ export default function AdminAccounts() {
           ))}
         </DataTable>
       )}
+
+      <Card className="mt-6 border-red-200">
+        <p className="flex items-center gap-2 font-bold text-red-700"><Trash2 size={18} /> Tout effacer sauf l'administration</p>
+        <p className="mt-1 text-sm text-slate-600">
+          Supprime définitivement tous les comptes patients et agents (et les fiches des agents). Les comptes administration
+          restent. Cette action ne peut pas être annulée.
+        </p>
+        <label className="mt-3 flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={withTests} onChange={(e) => setWithTests(e.target.checked)} />
+          <span>Effacer aussi <b>toutes les commandes</b> et <b>tous les signalements au support</b> (données d'essai)</span>
+        </label>
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <Input className="flex-1" value={confirmWord} onChange={(e) => setConfirmWord(e.target.value)} placeholder="Tapez EFFACER pour confirmer" aria-label="Confirmation" />
+          <Button variant="danger" disabled={busy || confirmWord.trim().toUpperCase() !== 'EFFACER'} onClick={() => void purge()}><Trash2 size={14} /> Tout effacer</Button>
+        </div>
+      </Card>
     </div>
   )
 }
