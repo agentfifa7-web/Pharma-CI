@@ -1,0 +1,105 @@
+                                   Date                                                 LISTE DES MÉDICAMENTS REMBOURSABLES PAR LA MUGEF-CI
+                                08/09/2026                                                                 EDITION SEPTEMBRE 2026
+
+
+
+ CODE
+          NOM COMMERCIAL                              GROUPE THERAPEUTIQUE                                 DCI                                             CATEG.   TYPE   PRIX      REGIME
+PRODUIT
+          A CERUMEN SOLUTION DOUCE D4HYGIENE
+7112216                                               ORL, BOUCHON DE CERUMEN                              SODIUM ACYLSARCOSINATE ET SUCROSE ESTER           R       G       1 065    RCO
+          AURICULAIRE B/10X2ML
+                                                                                                           PARACETAMOL + PHENYLEPHRINE + CETIRIRIZINE +
+2475011   AARCOLD BLISTER DE 4 COMPRIMES              ORL, RHUME ET GRIPPE                                                                                   R       G        277     RCO
+                                                                                                           CHLORPHENIRAMINE
+3909974   AARLEFLOX COMPRIME 500MG B/10               ANTIBIOTIQUE, QUINOLONE                              LÉFLOXACINE                                       R       G       3 920   IVSPL
+2475022   AARLEFLOX 500MG COMP B/10                   ANTIBIOTIQUE ET ANTIPARASITAIRE                      LEVOFLOXACINE                                     R       G       4 160   IVSPL
+3909998   AARLOFLOX OZ COMPRIME 200MG/500MG B/10      ASSOCIATION D'ANTIBIOTIQUES                          OFLOXACINE+ ORDIDAZOLE                            R       G       2 630   IVSPL
+3999998   AARLOFLOX OZ 200MG/500MG COMP B/10          ANTIBIOTIQUE ET ANTIPARASITAIRE                      OFLOXACINE + ORNIDAZOLE                           R       G       2 760   IVSPL
+2475025   AARTMIN G COMP 80/500MG B/30                AUTRES ANTIDIABETIQUES                               GLICAZIDE +METFORMINE                            TPC      G      12 421    RCO
+2475993   ABLEPT GELU 300MG BT30                      NEUROLOGIE, ANTI-EPILEPTIQUE                         GABAPENTINE                                      TPC      G       8 350    RCO
+3352892   ABUFENE CP 400 MG B/30                      GYNECOLOGIE,TRAITEMENTS DE LA MENOPAUSE              BETA ALANINE                                      R       S       3 805    RCO
+3258453   ABZ SUSP BUV FL/10 ML                       PARASITOLOGIE, ANTHELMINTIQUE                        ALBENDAZOLE                                      EP       G        705     RCO
+                                    Date                                                LISTE DES MÉDICAMENTS REMBOURSABLES PAR LA MUGEF-CI
+                                 08/09/2026                                                                EDITION SEPTEMBRE 2026
+
+
+
+ CODE
+          NOM COMMERCIAL                              GROUPE THERAPEUTIQUE                                 DCI                                              CATEG.   TYPE   PRIX      REGIME
+PRODUIT
+3492642   ALM DS CP 80/480 MG B/6                     PARASITOLOGIE, ANTIPALUDIQUE                         ARTEMETHER+LUMEFANTRINE                            R       G       2 165   IVSPL
+          ALM PDRE POUR SUSPENSION BUVABLE 20MG/
+3547724                                               PARASITOLOGIE, ANTIPALUDIQUE                         ARTEMETHER + LUMEFANTRINE                          R       G       2 620   IVSPL
+          120MG FL/60ML
+2486139   ALMAGAZ SACHET POUR SUSPENSION ORALE B/20   GASTRO.E.H., ANTIACIDE ET PANSEMENT GASTROINTESTINAL
+                                                                                                        ALMAGATE + SIMETHICONE                                R       G       4 960    RCO
+                                                      GASTRO.E.H., ANTIACIDE ET PANSEMENT
+8416421   ALMAX FORTE SUSP BUV B/30 SACH                                                                   ALMAGATE                                           R       S       4 438    RCO
+                                                      GASTROINTESTINAL
+                                                      GASTRO.E.H., ANTIACIDE ET PANSEMENT
+
+                                                                                            7    /   185                                    Date                                             LISTE DES MÉDICAMENTS REMBOURSABLES PAR LA MUGEF-CI
+                              08/09/2026                                                                   EDITION SEPTEMBRE 2026
+
+
+
+ CODE
+          NOM COMMERCIAL                             GROUPE THERAPEUTIQUE                                  DCI                                 CATEG.   TYPE   PRIX      REGIME
+PRODUIT
+3026336   CORYPHEDRINE CP B/20                       ORL,ANTI-GRIPPE,ANTI-RHUME                            ACIDE ACETYLSALICYLIQUE+EPHEDRINE     R       S       1 000    RCO
+3480638   COSOPT 20MG/ML + 5MG/ML CY FL/5ML          OPHTALMOLOGIE, ANTIGLAUCOMATEUX                       DORZOLAMIDE + TIMOLOL                TPC      G      15 185    RCO
+                                                     ANTIHYPERTENSEUR, INHIBITEUR ENZYME DE CONVERSION + BETA-
+3571156   COSYREL C0MPRIME PELL 10MG/10MG B/30                                                       BISOPROLOL + PERINDOPRIL                   TPC      G      21 350    RCO
+                                                     BLOQUANT
+                                                     ANTIHYPERTENSEUR, INHIBITEUR ENZYME DE CONVERSION + BETA-
+3571149   COSYREL C0MPRIME PELL 10MG/5MG B/30                                                        BISOPROLOL + PERINDOPRIL                   TPC      G      14 810    RCO
+                                                     BLOQUANT
+                                                     ANTIHYPERTENSEUR, INHIBITEUR ENZYME DE CONVERSION + BETA-
+3571132   COSYREL C0MPRIME PELL 5MG/10MG B/30                                                        BISOPROLOL + PERINDOPRIL                   TPC      G      21 010    RCO
+                                                     BLOQUANT
+                                                     ANTIHYPERTENSEUR, INHIBITEUR ENZYME DE CONVERSION + BETA-
+
+                                                                                           51    /   185                                   Date                                                      LISTE DES MÉDICAMENTS REMBOURSABLES PAR LA MUGEF-CI
+                                 08/09/2026                                                                      EDITION SEPTEMBRE 2026
+
+
+
+ CODE
+          NOM COMMERCIAL                                   GROUPE THERAPEUTIQUE                                  DCI                                           CATEG.    TYPE   PRIX      REGIME
+PRODUIT
+8003854   CETRAXAL OTICO SOL AURIC FL/10 ML                ORL, OTITES                                           CIPROFLOXACINE                                    R      S       4 851    RCO
+8061768   CETRAXAL PLUS SOL AURIC FL/10 ML                 ORL, OTITE EXTERNE, ANTIBIOTIQUE + CORTICOIDE         CIPROFLOXACINE+FLUOCINOLONE ACETONIDE             R      S       5 526    RCO
+2473762   CEXIME COMP 200 MG B/10                          ANTIBIOTIQUE, CEPHALOSPORINE                          CEFIXIME                                          R      G       3 870   IVSPL
+2473763   CEXIME DS PDR SUSP BUV 100 MG F/100 ML           ANTIBIOTIQUE, CEPHALOSPORINE                          CEFIXIME                                          R      G       3 238   IVSPL
+8456378   CEXIME DT 100 MG CP BT 20                        ANTIBIOTIQUE, CEPHALOSPORINE                          CEFIXIME                                          R      G       2 820   IVSPL
+3203620   CEXOLAN CY 50µG/ML FL/2.5ML                      OPHTALMOLOGIE, ANTIGLAUCOMATEUX                       LATANOPROST                                       TPC    G      11 325    RCO
+          CFR COMPRIMES PELLICULES SECABLES 250MG B/
+3320297                                              ANTIBIOTIQUE, CEPHALOSPORINE                                CEFUROXIME                                        R      G       5 280   IVSPL
+          10
+2269574   CHERICOF SIROP FL/100 ML                         PNEUMOLOGIE, ANTITUSSIF                               CHLORPHENIRAMINE+DEXTROMETORPHANE+PHENYLEPHRINE   R      G       1 465    RCO
+3850992   CHERRY 160 / 5.5 / 1.125MG / 15ML SP F / 200ML   HEMATOLOGIE, ANTIANEMIQUE                             FER + ACIDE FOLIQUE + VIT B12                     EP     G       3 875    RCO
+2487343   CHEWRON 50MG/5ML SIROP FL/120ML                  HEMATOLOGIE, ANTIANEMIQUE                             HYDROXYDE POLYMALTOSE DE FER                      EPF    G       1 350    RCO
+
+                                                                                                41   /     185                                   Date                                               LISTE DES MÉDICAMENTS REMBOURSABLES PAR LA MUGEF-CI
+                              08/09/2026                                                                    EDITION SEPTEMBRE 2026
+
+
+
+ CODE
+          NOM COMMERCIAL                               GROUPE THERAPEUTIQUE                                 DCI                                         CATEG.   TYPE   PRIX      REGIME
+PRODUIT
+                                                       RHUMATOLOGIE, TRAITEMENT DES DOULEURS
+1123507   APLENE 150MG GEL B/30                                                                             PREGABALINE                                  TPC      G       9 645    RCO
+                                                       D'ORIGINE MUSCULAIRE
+                                                       RHUMATOLOGIE, TRAITEMENT DES DOULEURS
+1114970   APLENE 75MG GEL B/30                                                                              PREGABALINE                                  TPC      G       6 890    RCO
+                                                       D'ORIGINE MUSCULAIRE
+3853108   APMALT EFT COMPRIMES EFFERVESCENTS BTE 12 HEMATOLOGIE, ANTIANEMIQUES                              HYDROXYDE POLYMALTOSE DE FER                 EPF      G       4 100    RCO
+          APMALT FOL COMPRIMES EFFERVESCENTS BTE
+3853115                                                HEMATOLOGIE, ANTIANEMIQUES                           HYDROXYDE POLYMALTOSE DE FER                 EPF      G       4 100    RCO
+          12
+3658574   APMALT SIROP FL/100ML                        HEMATOLOGIE, ANTIANEMIQUE                            HYDROXYDE POLYMALTOSE DE FER                 EPF      G       5 850    RCO
+3707753   APMALT 100MG/2ML SOL INJ AMP B/5             HEMATOLOGIE, ANTI   ANEMIQUE                         HYDROXYDE DE FER III POLYMALTOSE             EP       G      13 775    RCO
+
+                                                                                           15     /   185

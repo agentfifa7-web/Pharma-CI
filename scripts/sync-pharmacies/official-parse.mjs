@@ -267,6 +267,7 @@ export function mergeAirpMedications(rows, amm, today) {
   let enriched = 0
   const added = []
   const seen = new Set()
+  const ids = new Set(rows.map((r) => r.i))
   for (const m of amm) {
     if (!m.numero_amm || !m.denomination || seen.has(m.numero_amm)) continue
     seen.add(m.numero_amm)
@@ -282,7 +283,11 @@ export function mergeAirpMedications(rows, amm, today) {
       continue
     }
     if (fields.xo) continue // AMM expirée : on n'ajoute pas un produit dont l'autorisation n'est plus valable
-    const row = { i: `amm-${strip(m.numero_amm).replace(/ /g, '-').toLowerCase()}`, n: m.denomination.trim(), ...fields, z: 1 }
+    const base = `amm-${strip(m.numero_amm).replace(/ /g, '-').toLowerCase()}`
+    let id = base
+    for (let n = 2; ids.has(id); n++) id = `${base}-${n}` // n° d'AMM écrits différemment (« MD-6O1222 » / « MD 6O1222 »)
+    ids.add(id)
+    const row = { i: id, n: m.denomination.trim(), ...fields, z: 1 }
     if (m.dci) row.d = m.dci.trim()
     added.push(row)
   }
