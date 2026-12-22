@@ -27,7 +27,7 @@
  */
 
 const DEFAULT_ORIGINS = ['https://www.pharma-ci.org', 'https://pharma-ci.org', 'https://agentfifa7-web.github.io', 'http://localhost:5173', 'http://localhost:4173']
-const VERSION = 15
+const VERSION = 16
 const MAX_FILES = 6
 const MAX_BYTES = 12 * 1024 * 1024 // total des fichiers (base64 décodé)
 const MIME_OK = /^(image\/(jpeg|png|webp|heic|heif)|application\/pdf)$/
@@ -1020,6 +1020,9 @@ async function handlePayment(request, env, url, json) {
  *  GET  /users          liste des comptes — administration
  *  PUT  /users/:id      { active?: boolean, resetPassword?: true } désactive / réactive un compte ou donne un mot de passe
  *                        provisoire (montré une seule fois) — administration
+ *  POST /users          { role: 'agent' | 'admin', name, phone } l'administration crée le compte d'un agent (ou d'une autre
+ *                        personne de l'administration) → { user, temporaryPassword } (montré une seule fois)
+ *  POST /users/logout-all  déconnecte tous les comptes sur tous les téléphones (sauf la session qui le demande) — administration
  *
  * La session (« pcs_… ») s'envoie aussi à la place d'un code dans X-Agent-Code / X-Admin-Code : les écrans
  * Agent et Admin existants fonctionnent sans autre changement. Mots de passe : PBKDF2-SHA256, 100 000 tours.
@@ -1245,6 +1248,45 @@ async function handleUsers(request, env, url, json) {
   }
   await ensureSchema(env.DB)
   const id = decodeURIComponent(url.pathname.split('/')[2] ?? '')
+  if (request.method === 'POST' && id === 'logout-all') {
+    // Tout le monde est déconnecté ; la session de l'administratrice qui appuie sur le bouton reste ouverte.
+    const own = request.headers.get('X-Admin-Code') ?? ''
+    const keep = isSessionToken(own) ? await sha256(own) : ''
+    const res = await env.DB.prepare('DELETE FROM sessions WHERE token_hash != ?').bind(keep).run()
+    return json({ ok: true, closed: res.meta?.changes ?? 0 })
+  }
+  if (request.method === 'POST' && !id) {
+    const body = await request.json().catch(() => null)
+    const role = body?.role === 'admin' ? 'admin' : 'agent'
+    const phone = normalizePhone(body?.phone)
+    const name = text(body?.name, 80)
+    if (name.length < 2) return json({ error: 'Indiquez le nom de la personne.' }, 400)
+    if (!phone) return json({ error: 'Numéro de téléphone invalide : 10 chiffres commençant par 01, 05, 07, 21, 25 ou 27.' }, 400)
+    const now = Date.now()
+    const temporary = randomCode().slice(0, 8)
+    const pass = await hashPassword(temporary)
+    let agentId = null
+    if (role === 'agent') {
+      // Fiche d'accès de l'agent (table codes) : le retirer dans Admin → Agents coupe son accès.
+      agentId = `ag-${randomCode().toLowerCase()}`
+      await env.DB.prepare('INSERT INTO codes (agent_id, name, code_hash, active, created_at) VALUES (?, ?, ?, 1, ?)')
+        .bind(agentId, name, await sha256(`compte:${crypto.randomUUID()}`), now).run()
+    }
+    const existing = await env.DB.prepare('SELECT id FROM users WHERE phone = ?').bind(phone).first()
+    let userId = existing?.id
+    if (existing) {
+      // Ce numéro a déjà un compte (par ex. patient) : il devient agent / administration, avec un mot de passe provisoire.
+      await env.DB.prepare('UPDATE users SET role = ?, agent_id = ?, name = ?, pass = ?, active = 1, updated_at = ? WHERE id = ?')
+        .bind(role, agentId, name, pass, now, userId).run()
+      await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run()
+    } else {
+      userId = `us-${randomCode().toLowerCase()}`
+      await env.DB.prepare("INSERT INTO users (id, phone, name, role, agent_id, pass, profile, active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, '{}', 1, ?, ?)")
+        .bind(userId, phone, name, role, agentId, pass, now, now).run()
+    }
+    const row = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(userId).first()
+    return json({ user: userView(row), temporaryPassword: temporary })
+  }
   if (request.method === 'GET' && !id) {
     const { results } = await env.DB.prepare('SELECT * FROM users ORDER BY created_at DESC LIMIT 1000').all()
     return json({ users: results.map(userView) })

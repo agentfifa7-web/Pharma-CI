@@ -8,7 +8,7 @@ import { normalizeCiPhone } from '../lib/phone'
 
 /**
  * Accès de ce téléphone aux missions partagées.
- *  - Agent : connexion avec son compte (numéro + mot de passe) ; première fois, le code d'activation remis par PHARMA CI.
+ *  - Agent : connexion avec le compte (numéro + mot de passe) créé par l'administration PHARMA CI.
  *  - Admin : l'administratrice connectée voit les agents et missions de tous les téléphones.
  */
 export default function AccessCard({ code, error, admin }: { code: string; error?: string; admin?: boolean }) {
@@ -51,10 +51,10 @@ export default function AccessCard({ code, error, admin }: { code: string; error
     <div className="mb-4">
       {error && <Notice tone="red" className="mb-3">{error}</Notice>}
       <AccountForm
-        modes={['login', 'activate-agent']}
+        modes={['login']}
         requireRole="agent"
         title="Connexion agent PHARMA CI"
-        intro="Connectez-vous avec votre numéro de téléphone et votre mot de passe. Première fois : onglet « Première connexion » avec le code d'activation remis par PHARMA CI (il ne sert qu'une fois)."
+        intro="Connectez-vous avec votre numéro de téléphone et le mot de passe donnés par l'administration PHARMA CI. Pas encore de compte ? Demandez à l'administration de le créer."
       />
     </div>
   )

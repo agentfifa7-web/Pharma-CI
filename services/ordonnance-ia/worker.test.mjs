@@ -80,7 +80,7 @@ for (let i = 0; i < 10; i++) await call('POST', '/missions', { body: { mission: 
 r = await call('POST', '/missions', { body: { mission: { ...mission, id: 'MIS-ZZZZZZ' } } }); assert.equal(r.status, 429)
 // Diagnostic protégé
 r = await call('GET', '/?diagnostic'); assert.equal(r.body.base, undefined); assert.ok(r.body.diagnostic)
-r = await call('GET', '/?diagnostic=admin-secret'); assert.equal(typeof r.body.base, 'object'); assert.equal(r.body.version, 15)
+r = await call('GET', '/?diagnostic=admin-secret'); assert.equal(typeof r.body.base, 'object'); assert.equal(r.body.version, 16)
 
 // ---- Comptes de connexion ----
 ip = '4.4.4.4'
@@ -168,4 +168,18 @@ r = await call('GET', '/reviews/summary'); assert.deepEqual(r.body.ratings, {})
 ip = '4.4.4.7'
 for (let i = 0; i < 10; i++) await call('POST', '/auth/login', { body: { phone: '0505050505', password: 'x' + i } })
 r = await call('POST', '/auth/login', { body: { phone: '0505050505', password: 'adminpass' } }); assert.equal(r.status, 429)
+// ---- v16 : l'administration crée les comptes des agents ; déconnexion de tout le monde ----
+ip = '4.4.4.8'
+r = await call('POST', '/auth/login', { body: { phone: '0505050505', password: 'adminpass' } }); const adm2 = r.body.token; assert.ok(adm2)
+r = await call('POST', '/users', { body: { role: 'agent', name: 'Ibrahim', phone: '0101020304' }, h: { 'X-Admin-Code': 'pas-admin' } }); assert.equal(r.status, 401)
+r = await call('POST', '/users', { body: { role: 'agent', name: 'Ibrahim', phone: '01 01 02 03 04' }, h: { 'X-Admin-Code': adm2 } }); assert.equal(r.status, 200)
+assert.equal(r.body.user.role, 'agent'); assert.ok(r.body.user.agentId); const tmpAg = r.body.temporaryPassword; assert.equal(tmpAg.length, 8)
+r = await call('POST', '/auth/login', { body: { phone: '0101020304', password: tmpAg } }); assert.equal(r.status, 200); const ibTok = r.body.token
+r = await call('GET', '/me', { h: { 'X-Agent-Code': ibTok } }); assert.equal(r.body.role, 'agent'); assert.equal(r.body.name, 'Ibrahim')
+r = await call('GET', '/codes', { h: { 'X-Admin-Code': adm2 } }); assert.ok(r.body.codes.some((c) => c.name === 'Ibrahim' && c.active))
+r = await call('POST', '/auth/login', { body: { phone: '0505050505', password: 'adminpass' } }); const adm3 = r.body.token
+r = await call('POST', '/users/logout-all', { h: { 'X-Admin-Code': adm2 } }); assert.equal(r.status, 200); assert.ok(r.body.closed >= 2)
+r = await call('GET', '/me', { h: { 'X-Agent-Code': ibTok } }); assert.equal(r.status, 401, 'agent déconnecté')
+r = await call('GET', '/admin-check', { h: { 'X-Admin-Code': adm3 } }); assert.equal(r.status, 401, 'autre session admin déconnectée')
+r = await call('GET', '/admin-check', { h: { 'X-Admin-Code': adm2 } }); assert.equal(r.status, 200, 'la session qui appuie reste ouverte')
 console.log('TOUS LES TESTS OK', r.body)
