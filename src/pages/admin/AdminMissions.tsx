@@ -8,6 +8,7 @@ import { dateTimeFr, fcfa } from '../../lib/format'
 import { Badge, Button, Chips, Notice, PageHeader, Stat, cx } from '../../components/ui'
 import type { Mission, MissionStatus } from '../../types'
 import ServiceAccess from '../../components/ServiceAccess'
+import PurgeMissions from '../../components/PurgeMissions'
 import { DataTable, Panel, Td } from './adminKit'
 
 type Filter = 'toutes' | 'actives' | MissionStatus
@@ -154,6 +155,7 @@ export default function AdminMissions() {
           <Notice tone="blue" className="mt-3">Démonstration : en production, les remboursements sont exécutés via l'opérateur de paiement (Mobile Money, carte) et journalisés.</Notice>
         </Panel>
       </section>
+      <PurgeMissions />
     </div>
   )
 }

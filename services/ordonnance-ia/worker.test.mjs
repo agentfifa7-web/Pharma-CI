@@ -80,7 +80,7 @@ for (let i = 0; i < 10; i++) await call('POST', '/missions', { body: { mission: 
 r = await call('POST', '/missions', { body: { mission: { ...mission, id: 'MIS-ZZZZZZ' } } }); assert.equal(r.status, 429)
 // Diagnostic protégé
 r = await call('GET', '/?diagnostic'); assert.equal(r.body.base, undefined); assert.ok(r.body.diagnostic)
-r = await call('GET', '/?diagnostic=admin-secret'); assert.equal(typeof r.body.base, 'object'); assert.equal(r.body.version, 17)
+r = await call('GET', '/?diagnostic=admin-secret'); assert.equal(typeof r.body.base, 'object'); assert.equal(r.body.version, 18)
 
 // ---- Comptes de connexion ----
 ip = '4.4.4.4'
@@ -199,5 +199,12 @@ r = await call('GET', '/codes', { h: { 'X-Admin-Code': adm2 } }); assert.equal(r
 r = await call('GET', '/agents', { h: { 'X-Agent-Code': 'admin-secret' } }); assert.equal(r.body.agents.length, 0)
 r = await call('GET', '/missions', { h: { 'X-Agent-Code': 'admin-secret' } }); assert.equal(r.body.missions.length, 0)
 r = await call('GET', '/missions', { h: { 'X-Agent-Code': 'commun123' } }); assert.equal(r.status, 401, 'ancien code commun toujours refusé')
+r = await call('GET', '/'); assert.ok(r.body.missionsPurgedAt, 'date d\'effacement publiée')
+ip = '4.4.5.1'
+r = await call('POST', '/auth/register', { body: { name: 'Reste', phone: '0744444444', password: 'secret1' } }); assert.equal(r.status, 200)
+r = await call('POST', '/missions', { body: { mission: { ...mission, id: 'MIS-PURGE2' } } }); assert.equal(r.status, 200)
+r = await call('POST', '/users/purge', { body: { essais: true, comptes: false }, h: { 'X-Admin-Code': adm2 } }); assert.equal(r.body.missions, 1); assert.equal(r.body.comptes, 0)
+r = await call('POST', '/auth/login', { body: { phone: '0744444444', password: 'secret1' } }); assert.equal(r.status, 200, 'les comptes restent')
+r = await call('GET', '/missions/MIS-ACCT01', { h: { 'X-Mission-Token': 'x'.repeat(20) } }); assert.equal(r.status, 404)
 r = await call('GET', '/admin-check', { h: { 'X-Admin-Code': adm2 } }); assert.equal(r.status, 200, 'admin toujours connectée')
 console.log('TOUS LES TESTS OK', r.body)

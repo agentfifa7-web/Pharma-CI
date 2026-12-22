@@ -77,6 +77,8 @@ type State = {
   adminCode: string
   /** Compte connecté sur ce téléphone (numéro de téléphone + mot de passe), avec sa session. */
   account?: Account
+  /** Dernier effacement des commandes par l'administration déjà appliqué sur ce téléphone. */
+  missionsPurgedAt?: string
   /** Assureurs partenaires (copie du service, gardée pour l'affichage hors connexion). */
   partners: InsurerPartner[]
   /** Coordonnées du support (copie du service, gardée pour l'affichage hors connexion). */
@@ -147,6 +149,8 @@ type State = {
   signOut: () => Promise<void>
   /** Commandes du compte patient retrouvées sur le service (autre téléphone, nouvelle installation…). */
   importOwnMissions: (missions: Mission[]) => void
+  /** Retire de ce téléphone les missions effacées sur le service ; leurs ordonnances redeviennent utilisables. */
+  dropMissions: (match: (m: Mission) => boolean) => void
   setPartners: (partners: InsurerPartner[]) => void
   setSupportContact: (contact: SupportContact) => void
   /** Ajoute ou met à jour un signalement de ce téléphone (le secret de suivi est conservé). */
@@ -613,6 +617,20 @@ export const useStore = create<State>()(
             agentCode: s.agentCode === account.token ? '' : s.agentCode,
           }))
         },
+        dropMissions: (match) =>
+          set((s) => {
+            const dropped = new Set(s.missions.filter(match).map((m) => m.id))
+            if (!dropped.size) return {}
+            return {
+              missions: s.missions.filter((m) => !dropped.has(m.id)),
+              prescriptions: s.prescriptions.map((p) =>
+                p.missionId && dropped.has(p.missionId)
+                  ? { ...p, missionId: undefined, locked: false, status: p.status === 'livree' || p.status === 'partiellement_executee' ? p.status : 'en_attente' }
+                  : p,
+              ),
+              agents: s.agents.map((a) => ({ ...a, activeMissions: s.missions.filter((m) => !dropped.has(m.id) && m.agentId === a.id && !['livree', 'annulee'].includes(m.status)).length })),
+            }
+          }),
         importOwnMissions: (list) => {
           for (const remote of list) {
             const local = get().missions.find((x) => x.id === remote.id)
