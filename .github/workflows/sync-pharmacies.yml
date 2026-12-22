@@ -2,6 +2,7 @@ name: Synchronisation des pharmacies
 
 # Récupère chaque jour les données publiques de https://www.pharmacies-de-garde.ci
 # (pharmacies de garde, annuaire, médicaments + prix, liste CMU, actualités) → public/data/*.json,
+# met les prix à jour avec la dernière liste des médicaments remboursables de la MUGEF-CI,
 # puis les complète avec des sources officielles ou libres (AIRP, OpenStreetMap, OMS, AIP, Ordre des pharmaciens).
 on:
   schedule:
@@ -44,6 +45,10 @@ jobs:
         run: npm run sync:test
       - name: Synchronisation
         run: node scripts/sync-pharmacies/sync.mjs ${{ inputs.garde_only && '--garde-only' || '' }}
+      - name: Prix à jour (liste des médicaments remboursables MUGEF-CI)
+        run: |
+          command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils)
+          node scripts/sync-pharmacies/mugef.mjs
       - name: Sources officielles et libres (AIRP, OpenStreetMap, OMS, AIP, Ordre)
         run: node scripts/sync-pharmacies/official.mjs
       - name: Tour de garde officiel du mois (scripts/sync-pharmacies/garde/)

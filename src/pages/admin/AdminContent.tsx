@@ -101,7 +101,8 @@ export default function AdminContent() {
           </div>
           <Panel title="Sources">
             <ul className="space-y-1 text-sm text-slate-600">
-              <li>Prix : <Src url={MEDICATION_META.prixUrl} label="Prix des médicaments en pharmacie" />{MEDICATION_META.prixUpdatedAt && <> · mise à jour du {dateFr(MEDICATION_META.prixUpdatedAt)}</>}</li>
+              {MEDICATION_META.mugefUrl && <li>Prix à jour : <Src url={MEDICATION_META.mugefUrl} label={MEDICATION_META.mugefLabel ?? 'Liste des médicaments remboursables MUGEF-CI'} />{MEDICATION_META.mugefUpdatedAt && <> · édition du {dateFr(MEDICATION_META.mugefUpdatedAt)}</>}</li>}
+              <li>{MEDICATION_META.mugefUrl ? 'Autres prix' : 'Prix'} : <Src url={MEDICATION_META.prixUrl} label="Prix des médicaments en pharmacie" />{MEDICATION_META.prixUpdatedAt && <> · mise à jour du {dateFr(MEDICATION_META.prixUpdatedAt)}</>}</li>
               <li>CMU : <Src url={MEDICATION_META.cmuUrl} label="Liste des médicaments pris en charge par la CMU" />{MEDICATION_META.cmuUpdatedAt && <> · mise à jour du {dateFr(MEDICATION_META.cmuUpdatedAt)}</>}</li>
               {MEDICATION_META.generatedAt && <li>Dernière synchronisation : {dateFr(MEDICATION_META.generatedAt)}</li>}
             </ul>

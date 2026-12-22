@@ -35,9 +35,15 @@ function SourceNote({ className }: { className?: string }) {
     <div className={cx('rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-4 text-xs leading-relaxed text-slate-600', className)}>
       <p className="mb-1.5 flex items-center gap-2 text-sm font-bold text-ink"><Info size={16} className="text-brand-600" />Sources des données</p>
       <ul className="space-y-1">
+        {MEDICATION_META.mugefUrl && (
+          <li>
+            Prix : <a href={MEDICATION_META.mugefUrl} target="_blank" rel="noreferrer" className="font-semibold text-brand-700 underline">« {MEDICATION_META.mugefLabel ?? 'Liste des médicaments remboursables MUGEF-CI'} »</a>
+            {MEDICATION_META.mugefUpdatedAt && <>, mise à jour du {dateFr(MEDICATION_META.mugefUpdatedAt)}</>}.
+          </li>
+        )}
         {MEDICATION_META.prixUrl && (
           <li>
-            Prix : <a href={MEDICATION_META.prixUrl} target="_blank" rel="noreferrer" className="font-semibold text-brand-700 underline">« Prix des médicaments en pharmacie en Côte d'Ivoire »</a>
+            {MEDICATION_META.mugefUrl ? 'Prix des produits absents de la liste MUGEF-CI' : 'Prix'} : <a href={MEDICATION_META.prixUrl} target="_blank" rel="noreferrer" className="font-semibold text-brand-700 underline">« Prix des médicaments en pharmacie en Côte d'Ivoire »</a>
             {MEDICATION_META.prixUpdatedAt && <>, mise à jour du {dateFr(MEDICATION_META.prixUpdatedAt)}</>}.
           </li>
         )}
@@ -49,7 +55,7 @@ function SourceNote({ className }: { className?: string }) {
         )}
       </ul>
       <p className="mt-2">
-        Les prix affichés sont ceux publiés par la source : ce ne sont pas des prix officiels et ils peuvent varier selon la pharmacie.
+        Les prix affichés sont ceux publiés par la source indiquée sur chaque fiche, avec sa date : ils peuvent varier selon la pharmacie.
         Seule la liste CMU publiée par la CNAM / le ministère de la Santé fait foi. Ces informations ne remplacent ni la notice ni l'avis d'un pharmacien.
       </p>
     </div>
