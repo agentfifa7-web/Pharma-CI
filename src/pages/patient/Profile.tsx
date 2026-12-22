@@ -14,7 +14,7 @@ import { saveMe } from '../../lib/auth'
 
 export default function Profile() {
   const user = useStore((s) => s.user)
-  const isAdmin = useStore((s) => !!s.adminCode)
+  const isAdmin = useStore((s) => s.account?.user.role === 'admin')
   const setUser = useStore((s) => s.setUser)
   const profiles = useStore((s) => s.profiles)
   const updateProfile = useStore((s) => s.updateProfile)
