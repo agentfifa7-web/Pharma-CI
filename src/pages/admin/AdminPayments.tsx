@@ -3,6 +3,7 @@ import { CheckCircle2, ImagePlus, RefreshCw, Wallet, XCircle } from 'lucide-reac
 import { useStore } from '../../store/useStore'
 import { decidePayment, getPaymentSettings, listPendingPayments, savePaymentSettings } from '../../lib/sync'
 import { dateTimeFr, fcfa } from '../../lib/format'
+import { withDefaultWave } from '../../data/wave'
 import type { Mission, PaymentSettings } from '../../types'
 import { Button, Card, EmptyState, Input, Notice, PageHeader, Textarea } from '../../components/ui'
 
@@ -66,7 +67,7 @@ export default function AdminPayments() {
 
   useEffect(() => {
     void load()
-    void getPaymentSettings().then((s) => s && setSettings(s))
+    void getPaymentSettings().then((s) => setSettings(withDefaultWave(s)))
     const timer = setInterval(() => void load(), 20_000)
     return () => clearInterval(timer)
   }, [load])

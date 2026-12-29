@@ -4,6 +4,7 @@ import type { Mission, PaymentSettings } from '../types'
 import { useStore } from '../store/useStore'
 import { getPaymentSettings } from '../lib/sync'
 import { fcfa } from '../lib/format'
+import { withDefaultWave } from '../data/wave'
 import { Button, Card, Input, Notice } from './ui'
 
 /**
@@ -16,7 +17,7 @@ export default function WavePayment({ mission: m }: { mission: Mission }) {
   const [reference, setReference] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
-  useEffect(() => { void getPaymentSettings().then((s) => setSettings(s ?? {})) }, [])
+  useEffect(() => { void getPaymentSettings().then((s) => setSettings(withDefaultWave(s))) }, [])
 
   const amount = m.payment?.amount ?? m.estimate.total
   const declared = !!m.payment?.reference && !m.payment.refusedNote
