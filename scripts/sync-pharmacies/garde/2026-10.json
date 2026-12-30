@@ -513,7 +513,17 @@
    "name": "AKRE ALBERT ASSAMOI",
    "phones": [
     "0757136836",
-    "0140952428",
+    "0140952428"
+   ],
+   "address": "Nlle Gare Routiere"
+  },
+  {
+   "week": "2026-10-03T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Bingerville",
+   "quartier": "Bingerville",
+   "name": "DU PALAIS DE JUSTICE BINGERVILLE",
+   "phones": [
     "2722557907",
     "0720203483"
    ],
@@ -1157,7 +1167,7 @@
   {
    "week": "2026-10-03T08:00:00.000Z",
    "city": "Abidjan",
-   "commune": "Abobo",
+   "commune": "Attécoubé",
    "quartier": "Abobodoume / Locodjoro",
    "name": "D'ABOBODOUME",
    "phones": [
@@ -1170,7 +1180,7 @@
   {
    "week": "2026-10-03T08:00:00.000Z",
    "city": "Abidjan",
-   "commune": "Abobo",
+   "commune": "Attécoubé",
    "quartier": "Abobodoume / Locodjoro",
    "name": "MERE DE GRACES",
    "phones": [
@@ -1823,7 +1833,16 @@
    "commune": "Cocody",
    "name": "HAVILA",
    "phones": [
-    "0768704546",
+    "0768704546"
+   ],
+   "address": "Bingerville Blvd Dominique Ouattara en Face du Foyer des Jeunes et du Lycee Moderne Entre Nsia Banque et Bni"
+  },
+  {
+   "week": "2026-10-10T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "name": "BENEDICTIONS BINGERVILLE",
+   "phones": [
     "0705076205",
     "0554995361"
    ],
@@ -2468,7 +2487,7 @@
   {
    "week": "2026-10-10T08:00:00.000Z",
    "city": "Abidjan",
-   "commune": "Abobo",
+   "commune": "Attécoubé",
    "quartier": "Abobodoume / Locodjoro",
    "name": "NOTRE DAME DES VICTOIRES",
    "phones": [
@@ -2480,7 +2499,7 @@
   {
    "week": "2026-10-10T08:00:00.000Z",
    "city": "Abidjan",
-   "commune": "Abobo",
+   "commune": "Attécoubé",
    "quartier": "Abobodoume / Locodjoro",
    "name": "ST ETIENNE",
    "phones": [
@@ -2963,16 +2982,6 @@
   {
    "week": "2026-10-17T08:00:00.000Z",
    "city": "Abidjan",
-   "commune": "Bingerville",
-   "quartier": "Alepe / Montezo / Brofodoume",
-   "name": "D’ALEPE",
-   "phones": [
-    "0709863383"
-   ]
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
    "commune": "Adjamé",
    "quartier": "Adjame Centre",
    "name": "D’ATTECOUBE",
@@ -3120,442 +3129,6 @@
     "0102297272"
    ],
    "address": "Carrefour de la Residence Paillet Extension (a l’Entree) Route du Zoo-Williamsville"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Bingerville",
-   "quartier": "Bingerville",
-   "name": "NISSI",
-   "phones": [
-    "2722401904",
-    "0787316648",
-    "0758338848"
-   ],
-   "address": "Cite Feh Kesse Sur la Nouvelle Voie Goudronnee / 300 M Apres l’Ecole Maternelle la Prunelle"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Bingerville",
-   "quartier": "Bingerville",
-   "name": "PANACEA",
-   "phones": [
-    "0711848345",
-    "0546539595"
-   ],
-   "address": "Bingerville Blvd Dominique Ouattara Apres Cite les Fougeres A Cote du Supermarche Smart Buy Market"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Bingerville",
-   "quartier": "Bingerville",
-   "name": "NOTRE DAME DE LA NATIVITE",
-   "phones": [
-    "2121805185"
-   ],
-   "address": "Akouai Sante A 100 M du Carrefour Cie Sur la Route d’Akandje"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Bingerville",
-   "quartier": "Bingerville",
-   "name": "DE GBAGBA",
-   "phones": [
-    "2724381074",
-    "0787738984",
-    "0153053954"
-   ],
-   "address": "Gbagba Petit Paris / Face Eglise Presbyterienne"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Bingerville",
-   "quartier": "Bingerville",
-   "name": "SAINTS ANDRE ET MARTHE",
-   "phones": [
-    "2724316050",
-    "0700778016"
-   ],
-   "address": "Adjame-Bingerville / Face Complexe Sportif A 100 M de Sococe"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Bingerville",
-   "quartier": "Bingerville",
-   "name": "VILLENEUVE",
-   "phones": [
-    "0100513737",
-    "0713135021"
-   ],
-   "address": ". Bingerville Carrefour Anan A Cote de la Station Shell"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Bingerville",
-   "quartier": "Bingerville",
-   "name": "AMARYLLIS",
-   "phones": [
-    "0141178292",
-    "2724308608"
-   ],
-   "address": "Bingerville Derriere le Jardin Botanique. Cites Spiac, Opes 1, S 3 I, Gare de Taxi"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Bingerville",
-   "quartier": "Bingerville",
-   "name": "AKANDJE",
-   "phones": [
-    "0172750101",
-    "0506391655",
-    "0700779670"
-   ],
-   "address": "Bingerville Akandje 2 en Face du Marche Non Loin des Societes Promotions Performers"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Bingerville",
-   "quartier": "Bingerville",
-   "name": "IDUREIL",
-   "phones": [
-    "0555740618",
-    "0749379573"
-   ],
-   "address": "Bingerville Koffikro Carrefour Bassamoise Non Loin de Cote d’Ivoire Energie"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "Akouedo – Palmeraie Extension – Abatta",
-   "name": "DU FUTUR",
-   "phones": [
-    "2722474157",
-    "0777337902",
-    "0143339975"
-   ],
-   "address": "Bd Mitterrand / Immeuble Mariam / A Cote Socoprix Riviera Palmeraie Triangle Zone des Impots"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "Akouedo – Palmeraie Extension – Abatta",
-   "name": "ST GEORGES D’AKOUEDO",
-   "phones": [
-    "2722472238"
-   ],
-   "address": "Riviera III Apres Barrage / Tout Droit Autoroute de Bingerville / Quartier Genie 2000 1 Er Carrefour"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "Akouedo – Palmeraie Extension – Abatta",
-   "name": "LES HORTENSIAS",
-   "phones": [
-    "2722267588",
-    "0749494933"
-   ],
-   "address": "Riviera Akouedo Extension Face A la Cite Atci, Ancienne Route de Bingerville"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "Akouedo – Palmeraie Extension – Abatta",
-   "name": "EAU VIVE",
-   "phones": [
-    "2722473445",
-    "0758035800"
-   ],
-   "address": "Route Abatta / Carrefour Supermarche Ab Center"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "Akouedo – Palmeraie Extension – Abatta",
-   "name": "LES LAUREATS",
-   "phones": [
-    "0584431515"
-   ],
-   "address": "Riviera Abatta / au Rez de Chaussee de l’Immeuble Sorana, A 50m de l’Ecole Jules Verne, Pres de la Station Shell"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "Akouedo – Palmeraie Extension – Abatta",
-   "name": "LA BENEDICTION",
-   "phones": [
-    "2722304240",
-    "0161066100"
-   ],
-   "address": "Zone de la Cite Sir / en Venant du Chu Tourner A Gauche aux Feux Tricolores / en Venant du Carrefour Nouveau Goudron Aller Tout Droit aux Feux Tricolores."
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "Akouedo – Palmeraie Extension – Abatta",
-   "name": "EPHRATA",
-   "phones": [
-    "0575379407",
-    "0777369010"
-   ],
-   "address": "Prolongement Mission Ephrata Riviera Carrefour / Abatta A Gauche Sur la Route de la Cite Sir"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "Riviera",
-   "name": "DE LA RIVIERA",
-   "phones": [
-    "0758176214"
-   ],
-   "address": "Carrefour Riviera II"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "Riviera",
-   "name": "DUNIA",
-   "phones": [
-    "2722246159",
-    "0779050505"
-   ],
-   "address": "II Plateaux 7eme Tranche / Route d’Attoban / 50 M Commissariat 30eme Arrondissement"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "Riviera",
-   "name": "STE FAMILLE",
-   "phones": [
-    "2722477676",
-    "0707413858"
-   ],
-   "address": "Riviera III Allabra / Par le Bd Mitterrand / Face A Cap Nord"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "Riviera",
-   "name": "RIVIERA M’BADON",
-   "phones": [
-    "2724316712",
-    "0759372039"
-   ],
-   "address": "Riviera M’Badon A Cote de l’Ambassade de Chine"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "Riviera",
-   "name": "STE MARIE DES BEATITUDES",
-   "phones": [
-    "0712184791",
-    "0171206721",
-    "0505000952"
-   ],
-   "address": "Riviera Palmeraie / Sci les Rosiers 1er Programme en Face de la Barriere 6"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "Riviera",
-   "name": "ST RAPHAEL ARCHANGE",
-   "phones": [
-    "2722512575",
-    "0140340894",
-    "0712668574"
-   ],
-   "address": "Riviera Palmeraie / Situe Entre le Supermarche Cdci et l’Ecole Maci-Canada"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "Riviera",
-   "name": "VAL DE GRACE",
-   "phones": [
-    "0703812181",
-    "0103871515",
-    "2722499344"
-   ],
-   "address": "Riviera Palmeraie / Route de l’Hotel Bellecote A 200 M du College le Figuier"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "Riviera",
-   "name": "VAL D’OISE",
-   "phones": [
-    "2721760645",
-    "0707006666"
-   ],
-   "address": "Riviera Palmeraie Dans le Centre Commercial de Kokoh Mall A 400 M du Nouveau Chu d’Angre"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "Riviera",
-   "name": "STS COME ET DAMIEN",
-   "phones": [
-    "0779445467",
-    "0758094756"
-   ],
-   "address": "Riviera Bonoumin Operation Laurier 6"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "Cocody",
-   "name": "CHARISMA",
-   "phones": [
-    "0101830309",
-    "2123803177"
-   ],
-   "address": "Cite des Arts / Entre l’Ecole de Gendarmerie et l’Insaac"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "Cocody",
-   "name": "MALIKA",
-   "phones": [
-    "2722486920",
-    "0700777412"
-   ],
-   "address": "Cocody Bd France / Immeuble Nsia A Cote de la Maison du Pdci Rda"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "II Plateaux",
-   "name": "EMERAUDE",
-   "phones": [
-    "2721572833",
-    "0153204267"
-   ],
-   "address": "Derriere la Station Total Sococe II Plateaux en Face de la Clinique le Rocher"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "II Plateaux",
-   "name": "STE CECILE",
-   "phones": [
-    "2722426335",
-    "2722541749",
-    "0703938397"
-   ],
-   "address": "Cocody II Plateaux Rue des Jardins au Niveau du Centre Paroissial Ste Cecile"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "II Plateaux",
-   "name": "ST GIL",
-   "phones": [
-    "2722419410",
-    "2722411542"
-   ],
-   "address": "II Plateaux Rue des Jardins / Face Station Corlay Avant l’Echangeur / Vers l’Ecole de Police"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "II Plateaux",
-   "name": "RENAISSANCE",
-   "phones": [
-    "2733778022"
-   ],
-   "address": "Cocody II Plateaux / Commandant Sanon Juste Derriere Apres Ecole Its II Plateaux"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "II Plateaux",
-   "name": "DES NATIONS",
-   "phones": [
-    "2722422300",
-    "0758094754",
-    "0757117437"
-   ],
-   "address": "Angre 7eme Tranche / Zone du 22eme Arrondissement Entre la Sodeci et la Paroisse St Ambroise Ma Vigne"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "II Plateaux",
-   "name": "DES ALLEES",
-   "phones": [
-    "2722421458",
-    "0777374428"
-   ],
-   "address": "Angre Bd Latrille / 200 M Apres Petro-Ivoire / Carrefour Cafeiers 2 Stars 6 / Non Loin des Etablissements Cousteau"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "II Plateaux",
-   "name": "HERMES",
-   "phones": [
-    "2722287057",
-    "0769458133",
-    "2722501032"
-   ],
-   "address": "II Plateaux Angre 9eme Tranche Pres de la Cnps Entree Cite Star 12"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "II Plateaux",
-   "name": "8ème TRANCHE",
-   "phones": [
-    "2722523490",
-    "0748209078"
-   ],
-   "address": "Cafeiers 6 / Apres la Djibi / Route 9eme Tranche / Face Cite Bceao"
-  },
-  {
-   "week": "2026-10-17T08:00:00.000Z",
-   "city": "Abidjan",
-   "commune": "Cocody",
-   "quartier": "II Plateaux",
-   "name": "DE LA DJIBI",
-   "phones": [
-    "2722522376"
-   ],
-   "address": "3eme Rue A Gauche / Apres Terminus Bus 81 / 82 / Dans le Centre Commercial de la Djibi"
   },
   {
    "week": "2026-10-17T08:00:00.000Z",
@@ -3831,7 +3404,7 @@
   {
    "week": "2026-10-17T08:00:00.000Z",
    "city": "Abidjan",
-   "commune": "Abobo",
+   "commune": "Attécoubé",
    "quartier": "Abobodoume / Locodjoro",
    "name": "CHENAIN",
    "phones": [
@@ -3844,7 +3417,7 @@
   {
    "week": "2026-10-17T08:00:00.000Z",
    "city": "Abidjan",
-   "commune": "Abobo",
+   "commune": "Attécoubé",
    "quartier": "Abobodoume / Locodjoro",
    "name": "STE ADELE",
    "phones": [
@@ -4548,7 +4121,16 @@
    "phones": [
     "2722567893",
     "0103238356",
-    "0555277245",
+    "0555277245"
+   ],
+   "address": "Boulevard Dominique Ouattara Bingerville Proche de la Paroisse Ste Anne d’Adjame Bingerville"
+  },
+  {
+   "week": "2026-10-24T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "name": "DU PALAIS DE JUSTICE BINGERVILLE",
+   "phones": [
     "2722557907",
     "0720203483"
    ],
@@ -5204,7 +4786,7 @@
   {
    "week": "2026-10-24T08:00:00.000Z",
    "city": "Abidjan",
-   "commune": "Abobo",
+   "commune": "Attécoubé",
    "quartier": "Abobodoume / Locodjoro",
    "name": "DE LOCODJORO",
    "phones": [
@@ -5215,7 +4797,7 @@
   {
    "week": "2026-10-24T08:00:00.000Z",
    "city": "Abidjan",
-   "commune": "Abobo",
+   "commune": "Attécoubé",
    "quartier": "Abobodoume / Locodjoro",
    "name": "ST AUBIN D’AGBAYATE",
    "phones": [
@@ -6593,7 +6175,7 @@
   {
    "week": "2026-10-31T08:00:00.000Z",
    "city": "Abidjan",
-   "commune": "Abobo",
+   "commune": "Attécoubé",
    "quartier": "Abobodoume / Locodjoro",
    "name": "D'ABOBODOUME",
    "phones": [
@@ -6606,7 +6188,7 @@
   {
    "week": "2026-10-31T08:00:00.000Z",
    "city": "Abidjan",
-   "commune": "Abobo",
+   "commune": "Attécoubé",
    "quartier": "Abobodoume / Locodjoro",
    "name": "MERE DE GRACES",
    "phones": [
@@ -11050,6 +10632,454 @@
     "0767338131",
     "2721748639"
    ]
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Bingerville",
+   "quartier": "Bingerville",
+   "name": "NISSI",
+   "phones": [
+    "2722401904",
+    "0787316648",
+    "0758338848"
+   ],
+   "address": "Cite Feh Kesse Sur la Nouvelle Voie Goudronnee / 300 M Apres l’Ecole Maternelle la Prunelle"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Bingerville",
+   "quartier": "Bingerville",
+   "name": "PANACEA",
+   "phones": [
+    "0711848345",
+    "0546539595"
+   ],
+   "address": "Bingerville Blvd Dominique Ouattara Apres Cite les Fougeres A Cote du Supermarche Smart Buy Market"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Bingerville",
+   "quartier": "Bingerville",
+   "name": "NOTRE DAME DE LA NATIVITE",
+   "phones": [
+    "2121805185"
+   ],
+   "address": "Akouai Sante A 100 M du Carrefour Cie Sur la Route d’Akandje"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Bingerville",
+   "quartier": "Bingerville",
+   "name": "DE GBAGBA",
+   "phones": [
+    "2724381074",
+    "0787738984",
+    "0153053954"
+   ],
+   "address": "Gbagba Petit Paris / Face Eglise Presbyterienne"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Bingerville",
+   "quartier": "Bingerville",
+   "name": "SAINTS ANDRE ET MARTHE",
+   "phones": [
+    "2724316050",
+    "0700778016"
+   ],
+   "address": "Adjame-Bingerville / Face Complexe Sportif A 100 M de Sococe"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Bingerville",
+   "quartier": "Bingerville",
+   "name": "VILLENEUVE",
+   "phones": [
+    "0100513737",
+    "0713135021"
+   ],
+   "address": ". Bingerville Carrefour Anan A Cote de la Station Shell"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Bingerville",
+   "quartier": "Bingerville",
+   "name": "AMARYLLIS",
+   "phones": [
+    "0141178292",
+    "2724308608"
+   ],
+   "address": "Bingerville Derriere le Jardin Botanique. Cites Spiac, Opes 1, S 3 I, Gare de Taxi"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Bingerville",
+   "quartier": "Bingerville",
+   "name": "AKANDJE",
+   "phones": [
+    "0172750101",
+    "0506391655",
+    "0700779670"
+   ],
+   "address": "Bingerville Akandje 2 en Face du Marche Non Loin des Societes Promotions Performers"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Bingerville",
+   "quartier": "Bingerville",
+   "name": "IDUREIL",
+   "phones": [
+    "0555740618",
+    "0749379573"
+   ],
+   "address": "Bingerville Koffikro Carrefour Bassamoise Non Loin de Cote d’Ivoire Energie"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "Akouedo – Palmeraie Extension – Abatta",
+   "name": "DU FUTUR",
+   "phones": [
+    "2722474157",
+    "0777337902",
+    "0143339975"
+   ],
+   "address": "Bd Mitterrand / Immeuble Mariam / A Cote Socoprix Riviera Palmeraie Triangle Zone des Impots"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "Akouedo – Palmeraie Extension – Abatta",
+   "name": "ST GEORGES D’AKOUEDO",
+   "phones": [
+    "2722472238"
+   ],
+   "address": "Riviera III Apres Barrage / Tout Droit Autoroute de Bingerville / Quartier Genie 2000 1 Er Carrefour"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "Akouedo – Palmeraie Extension – Abatta",
+   "name": "LES HORTENSIAS",
+   "phones": [
+    "2722267588",
+    "0749494933"
+   ],
+   "address": "Riviera Akouedo Extension Face A la Cite Atci, Ancienne Route de Bingerville"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "Akouedo – Palmeraie Extension – Abatta",
+   "name": "EAU VIVE",
+   "phones": [
+    "2722473445",
+    "0758035800"
+   ],
+   "address": "Route Abatta / Carrefour Supermarche Ab Center"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "Akouedo – Palmeraie Extension – Abatta",
+   "name": "LES LAUREATS",
+   "phones": [
+    "0584431515"
+   ],
+   "address": "Riviera Abatta / au Rez de Chaussee de l’Immeuble Sorana, A 50m de l’Ecole Jules Verne, Pres de la Station Shell"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "Akouedo – Palmeraie Extension – Abatta",
+   "name": "LA BENEDICTION",
+   "phones": [
+    "2722304240",
+    "0161066100"
+   ],
+   "address": "Zone de la Cite Sir / en Venant du Chu Tourner A Gauche aux Feux Tricolores / en Venant du Carrefour Nouveau Goudron Aller Tout Droit aux Feux Tricolores."
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "Akouedo – Palmeraie Extension – Abatta",
+   "name": "EPHRATA",
+   "phones": [
+    "0575379407",
+    "0777369010"
+   ],
+   "address": "Prolongement Mission Ephrata Riviera Carrefour / Abatta A Gauche Sur la Route de la Cite Sir"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "Riviera",
+   "name": "DE LA RIVIERA",
+   "phones": [
+    "0758176214"
+   ],
+   "address": "Carrefour Riviera II"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "Riviera",
+   "name": "DUNIA",
+   "phones": [
+    "2722246159",
+    "0779050505"
+   ],
+   "address": "II Plateaux 7eme Tranche / Route d’Attoban / 50 M Commissariat 30eme Arrondissement"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "Riviera",
+   "name": "STE FAMILLE",
+   "phones": [
+    "2722477676",
+    "0707413858"
+   ],
+   "address": "Riviera III Allabra / Par le Bd Mitterrand / Face A Cap Nord"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "Riviera",
+   "name": "RIVIERA M’BADON",
+   "phones": [
+    "2724316712",
+    "0759372039"
+   ],
+   "address": "Riviera M’Badon A Cote de l’Ambassade de Chine"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "Riviera",
+   "name": "STE MARIE DES BEATITUDES",
+   "phones": [
+    "0712184791",
+    "0171206721",
+    "0505000952"
+   ],
+   "address": "Riviera Palmeraie / Sci les Rosiers 1er Programme en Face de la Barriere 6"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "Riviera",
+   "name": "ST RAPHAEL ARCHANGE",
+   "phones": [
+    "2722512575",
+    "0140340894",
+    "0712668574"
+   ],
+   "address": "Riviera Palmeraie / Situe Entre le Supermarche Cdci et l’Ecole Maci-Canada"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "Riviera",
+   "name": "VAL DE GRACE",
+   "phones": [
+    "0703812181",
+    "0103871515",
+    "2722499344"
+   ],
+   "address": "Riviera Palmeraie / Route de l’Hotel Bellecote A 200 M du College le Figuier"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "Riviera",
+   "name": "VAL D’OISE",
+   "phones": [
+    "2721760645",
+    "0707006666"
+   ],
+   "address": "Riviera Palmeraie Dans le Centre Commercial de Kokoh Mall A 400 M du Nouveau Chu d’Angre"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "Riviera",
+   "name": "STS COME ET DAMIEN",
+   "phones": [
+    "0779445467",
+    "0758094756"
+   ],
+   "address": "Riviera Bonoumin Operation Laurier 6"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "Cocody",
+   "name": "CHARISMA",
+   "phones": [
+    "0101830309",
+    "2123803177"
+   ],
+   "address": "Cite des Arts / Entre l’Ecole de Gendarmerie et l’Insaac"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "Cocody",
+   "name": "MALIKA",
+   "phones": [
+    "2722486920",
+    "0700777412"
+   ],
+   "address": "Cocody Bd France / Immeuble Nsia A Cote de la Maison du Pdci Rda"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "II Plateaux",
+   "name": "EMERAUDE",
+   "phones": [
+    "2721572833",
+    "0153204267"
+   ],
+   "address": "Derriere la Station Total Sococe II Plateaux en Face de la Clinique le Rocher"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "II Plateaux",
+   "name": "STE CECILE",
+   "phones": [
+    "2722426335",
+    "2722541749",
+    "0703938397"
+   ],
+   "address": "Cocody II Plateaux Rue des Jardins au Niveau du Centre Paroissial Ste Cecile"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "II Plateaux",
+   "name": "ST GIL",
+   "phones": [
+    "2722419410",
+    "2722411542"
+   ],
+   "address": "II Plateaux Rue des Jardins / Face Station Corlay Avant l’Echangeur / Vers l’Ecole de Police"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "II Plateaux",
+   "name": "RENAISSANCE",
+   "phones": [
+    "2733778022"
+   ],
+   "address": "Cocody II Plateaux / Commandant Sanon Juste Derriere Apres Ecole Its II Plateaux"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "II Plateaux",
+   "name": "DES NATIONS",
+   "phones": [
+    "2722422300",
+    "0758094754",
+    "0757117437"
+   ],
+   "address": "Angre 7eme Tranche / Zone du 22eme Arrondissement Entre la Sodeci et la Paroisse St Ambroise Ma Vigne"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "II Plateaux",
+   "name": "DES ALLEES",
+   "phones": [
+    "2722421458",
+    "0777374428"
+   ],
+   "address": "Angre Bd Latrille / 200 M Apres Petro-Ivoire / Carrefour Cafeiers 2 Stars 6 / Non Loin des Etablissements Cousteau"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "II Plateaux",
+   "name": "HERMES",
+   "phones": [
+    "2722287057",
+    "0769458133",
+    "2722501032"
+   ],
+   "address": "II Plateaux Angre 9eme Tranche Pres de la Cnps Entree Cite Star 12"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "II Plateaux",
+   "name": "8ème TRANCHE",
+   "phones": [
+    "2722523490",
+    "0748209078"
+   ],
+   "address": "Cafeiers 6 / Apres la Djibi / Route 9eme Tranche / Face Cite Bceao"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "II Plateaux",
+   "name": "DE LA DJIBI",
+   "phones": [
+    "2722522376"
+   ],
+   "address": "3eme Rue A Gauche / Apres Terminus Bus 81 / 82 / Dans le Centre Commercial de la Djibi"
+  },
+  {
+   "week": "2026-10-17T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "quartier": "II Plateaux",
+   "name": "NORD SUD",
+   "phones": [
+    "0711111155",
+    "2722271575"
+   ],
+   "address": "II Plateaux Angre Chateau / Carrefour des Pretres"
   }
  ]
 }

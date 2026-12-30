@@ -58,10 +58,11 @@ const findKey = (dict, raw) => {
  * « ZONE AKOUEDO + PALMERAIE… », « BOUAKE ») en { city, commune, quartier }.
  */
 export function resolveZone(label, table) {
-  const n = strip(label)
-  if (table === 'abidjan' || Object.keys(ABIDJAN_COMMUNES).some((c) => n.startsWith(strip(c)))) {
-    let commune = Object.keys(ABIDJAN_COMMUNES).find((c) => n.startsWith(strip(c)) || n.startsWith(strip(c).replace(' ', '')))
-    if (!commune && n.startsWith('PORT BOUET')) commune = 'Port-Bouët'
+  const n = strip(label).replace(/^ABOBO DOUME\b/, 'ABOBODOUME')
+  // Mot entier : « ABOBODOUME » (Attécoubé) n'est pas « ABOBO ».
+  const starts = (c) => [strip(c), strip(c).replace(' ', '')].some((x) => n === x || n.startsWith(`${x} `))
+  if (table === 'abidjan' || Object.keys(ABIDJAN_COMMUNES).some(starts)) {
+    let commune = Object.keys(ABIDJAN_COMMUNES).find(starts)
     if (!commune) {
       const zone = ABIDJAN_ZONES.find(([re]) => re.test(n))?.[1]
       if (zone) return { city: 'Abidjan', commune: zone, quartier: titleCase(label.replace(/^ZONE\s+/i, '').replace(/\s*\+\s*/g, ' / ')) }

@@ -12,14 +12,19 @@ import { COMMUNES, CITIES } from '../../data/communes'
 import PharmacyCard from '../../components/PharmacyCard'
 import MapView, { type MapMarker } from '../../components/MapView'
 import { EmptyState, Notice, OpenBadge, PageHeader, Select, cx } from '../../components/ui'
-import type { OpenState } from '../../types'
 import { useStore } from '../../store/useStore'
 
-const GROUPS: { state: OpenState; emoji: string; title: string; color: string; ring: string }[] = [
-  { state: 'open', emoji: '🟢', title: 'Actuellement ouvertes', color: '#009e60', ring: 'ring-emerald-200 bg-emerald-50 text-emerald-800' },
+type Group = 'garde' | 'open' | 'soon' | 'closed'
+
+const GROUPS: { state: Group; emoji: string; title: string; color: string; ring: string }[] = [
+  { state: 'garde', emoji: '🚨', title: 'De garde, 24h/24', color: '#009e60', ring: 'ring-emerald-700 bg-emerald-700 text-white' },
+  { state: 'open', emoji: '🟢', title: 'Habituellement ouvertes', color: '#009e60', ring: 'ring-emerald-200 bg-emerald-50 text-emerald-800' },
   { state: 'soon', emoji: '🟠', title: 'Ouvrant prochainement', color: '#f59e0b', ring: 'ring-amber-200 bg-amber-50 text-amber-800' },
-  { state: 'closed', emoji: '🔴', title: 'Fermées', color: '#dc2626', ring: 'ring-red-200 bg-red-50 text-red-800' },
+  { state: 'closed', emoji: '🔴', title: 'Habituellement fermées', color: '#dc2626', ring: 'ring-red-200 bg-red-50 text-red-800' },
 ]
+
+/** Horaires indicatifs : hors garde, on n'annonce ni une ouverture certaine ni une réouverture proche. */
+const groupOf = (p: PharmacyView): Group => (p.onGarde ? 'garde' : p.hoursApprox && p.open.state === 'soon' ? 'closed' : p.open.state)
 
 const LIMIT = 12
 
@@ -70,8 +75,8 @@ export default function Garde() {
       GROUPS.map((g) => ({
         ...g,
         items: filtered
-          .filter((p) => p.open.state === g.state)
-          .sort((a, b) => Number(b.onGarde) - Number(a.onGarde) || a.km - b.km),
+          .filter((p) => groupOf(p) === g.state)
+          .sort((a, b) => a.km - b.km),
       })),
     [filtered],
   )
@@ -83,7 +88,7 @@ export default function Garde() {
       ...(future ? planned : filtered).map((p) => ({
         id: p.id,
         position: p.position,
-        color: GROUPS.find((g) => g.state === p.open.state)!.color,
+        color: GROUPS.find((g) => g.state === groupOf(p))!.color,
         glyph: p.onGarde ? '🚨' : '',
         size: p.onGarde ? 32 : 18,
         popup: (
@@ -162,7 +167,7 @@ export default function Garde() {
       )}
 
       {!future && (
-        <div className="mb-5 grid grid-cols-3 gap-2">
+        <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {groups.map((g) => (
             <a key={g.state} href={`#groupe-${g.state}`} onClick={() => setView('liste')} className={cx('rounded-2xl px-3 py-3 text-center ring-1', g.ring)}>
               <p className="text-2xl font-extrabold tabular-nums">{g.items.length}</p>
@@ -199,7 +204,7 @@ export default function Garde() {
         <div className="mb-5">
           <MapView markers={markers} className="h-[60vh] min-h-80 overflow-hidden rounded-2xl border border-slate-200" />
           <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-600">
-            {GROUPS.map((g) => <span key={g.state} className="flex items-center gap-1"><span className="h-3 w-3 rounded-full" style={{ background: g.color }} />{g.title}</span>)}
+            {GROUPS.slice(1).map((g) => <span key={g.state} className="flex items-center gap-1"><span className="h-3 w-3 rounded-full" style={{ background: g.color }} />{g.title}</span>)}
             <span>🚨 De garde</span>
           </div>
         </div>

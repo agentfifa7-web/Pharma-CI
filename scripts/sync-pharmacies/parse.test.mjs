@@ -24,6 +24,8 @@ test('téléphone et nom', () => {
 test('zones', () => {
   assert.deepEqual(resolveZone('COCODY - RIVIERA', 'abidjan'), { city: 'Abidjan', commune: 'Cocody', quartier: 'Riviera' })
   assert.equal(resolveZone('PORT BOUET - VRIDI', 'abidjan').commune, 'Port-Bouët')
+  for (const zone of ['ABOBODOUME/ LOCODJORO', 'Abobo-Doumé']) assert.equal(resolveZone(zone, 'abidjan').commune, 'Attécoubé')
+  assert.equal(resolveZone('ABOBO PK 18', 'abidjan').commune, 'Abobo')
   assert.equal(resolveZone('ZONE AKOUEDO + PALMERAIE EXTENSION + ABATTA', 'abidjan').commune, 'Cocody')
   assert.equal(resolveZone('ADJAME - WILLIAMSVILLE', 'abidjan').quartier, 'Williamsville')
   assert.deepEqual(resolveZone('SAN PEDRO', 'interieur'), { city: 'San-Pédro', commune: 'San-Pédro', quartier: undefined })

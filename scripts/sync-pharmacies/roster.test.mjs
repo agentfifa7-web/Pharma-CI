@@ -116,6 +116,7 @@ test('même pharmacie, commune notée différemment : une seule fiche', () => {
   const e = { city: 'Abidjan', name: 'PANACEA', phones: ['0711848345'] }
   const groups = groupRoster([{ ...e, week: 'a', commune: 'Bingerville' }, { ...e, week: 'b', commune: 'Cocody' }, { ...e, week: 'c', commune: 'Cocody', phones: ['0100000000'] }])
   assert.deepEqual(groups.map((g) => g.weeks.length), [2, 1])
+  assert.equal(groupRoster([{ ...e, week: 'a', commune: 'Cocody' }, { ...e, week: 'b', commune: 'Bingerville', quartier: 'Bingerville' }])[0].commune, 'Bingerville')
 })
 
 test('mois suivant pas encore publié : la garde publiée ailleurs est conservée', () => {

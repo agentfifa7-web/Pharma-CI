@@ -466,7 +466,16 @@
    "commune": "Cocody",
    "name": "HAVILA",
    "phones": [
-    "0768704546",
+    "0768704546"
+   ],
+   "address": "Bingerville Blvd Dominique Ouattara en Face du Foyer des Jeunes et du Lycee Moderne Entre Nsia Banque et Bni"
+  },
+  {
+   "week": "2026-11-07T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Cocody",
+   "name": "BENEDICTIONS BINGERVILLE",
+   "phones": [
     "0705076205",
     "0554995361"
    ],
@@ -1146,7 +1155,7 @@
   {
    "week": "2026-11-07T08:00:00.000Z",
    "city": "Abidjan",
-   "commune": "Abobo",
+   "commune": "Attécoubé",
    "quartier": "Abobodoume / Locodjoro",
    "name": "NOTRE DAME DES VICTOIRES",
    "phones": [
@@ -1158,7 +1167,7 @@
   {
    "week": "2026-11-07T08:00:00.000Z",
    "city": "Abidjan",
-   "commune": "Abobo",
+   "commune": "Attécoubé",
    "quartier": "Abobodoume / Locodjoro",
    "name": "ST ETIENNE",
    "phones": [
@@ -1854,7 +1863,17 @@
    "name": "SAINTS ANDRE ET MARTHE",
    "phones": [
     "2724316050",
-    "0700778016",
+    "0700778016"
+   ],
+   "address": "Adjame-Bingerville / Face Complexe Sportif A 100 M de Sococe"
+  },
+  {
+   "week": "2026-11-14T08:00:00.000Z",
+   "city": "Abidjan",
+   "commune": "Bingerville",
+   "quartier": "Bingerville",
+   "name": "DU PALAIS DE JUSTICE BINGERVILLE",
+   "phones": [
     "2722557907",
     "0720203483"
    ],
@@ -2528,7 +2547,7 @@
   {
    "week": "2026-11-14T08:00:00.000Z",
    "city": "Abidjan",
-   "commune": "Abobo",
+   "commune": "Attécoubé",
    "quartier": "Abobodoume / Locodjoro",
    "name": "CHENAIN",
    "phones": [
@@ -2541,7 +2560,7 @@
   {
    "week": "2026-11-14T08:00:00.000Z",
    "city": "Abidjan",
-   "commune": "Abobo",
+   "commune": "Attécoubé",
    "quartier": "Abobodoume / Locodjoro",
    "name": "STE ADELE",
    "phones": [
@@ -3841,7 +3860,7 @@
   {
    "week": "2026-11-21T08:00:00.000Z",
    "city": "Abidjan",
-   "commune": "Abobo",
+   "commune": "Attécoubé",
    "quartier": "Abobodoume / Locodjoro",
    "name": "DE LOCODJORO",
    "phones": [
@@ -3852,7 +3871,7 @@
   {
    "week": "2026-11-21T08:00:00.000Z",
    "city": "Abidjan",
-   "commune": "Abobo",
+   "commune": "Attécoubé",
    "quartier": "Abobodoume / Locodjoro",
    "name": "ST AUBIN D’AGBAYATE",
    "phones": [
@@ -5223,7 +5242,7 @@
   {
    "week": "2026-11-28T08:00:00.000Z",
    "city": "Abidjan",
-   "commune": "Abobo",
+   "commune": "Attécoubé",
    "quartier": "Abobodoume / Locodjoro",
    "name": "D'ABOBODOUME",
    "phones": [
@@ -5236,7 +5255,7 @@
   {
    "week": "2026-11-28T08:00:00.000Z",
    "city": "Abidjan",
-   "commune": "Abobo",
+   "commune": "Attécoubé",
    "quartier": "Abobodoume / Locodjoro",
    "name": "MERE DE GRACES",
    "phones": [

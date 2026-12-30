@@ -262,7 +262,8 @@ export function groupRoster(entries) {
     for (const p of e.phones) if (!g.phones.includes(p)) g.phones.push(p)
     if (!g.weeks.some((w) => w.start === e.week)) g.weeks.push({ start: e.week, end: e.end })
     g.address ??= e.address
-    g.quartier ??= e.quartier
+    // Zone précise (« BINGERVILLE » dans la section de Cocody) : sa commune est plus sûre que celle de la section.
+    if (!g.quartier && e.quartier) Object.assign(g, { quartier: e.quartier, commune: e.commune })
     groups.set(g.key, g)
   }
   for (const g of groups.values()) g.weeks.sort((a, b) => a.start.localeCompare(b.start))
