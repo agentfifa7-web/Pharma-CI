@@ -64,6 +64,19 @@ async function source(fixture, url, opts = {}) {
   return opts.json ? JSON.parse(raw) : raw
 }
 
+/** Liste complète de l'AIRP, page par page : leur service refuse (HTTP 422) plus de 100 lignes par demande. */
+async function airpList(name, fixture) {
+  if (FIX) return (await source(fixture, '', { json: true })).data ?? []
+  const rows = []
+  for (let page = 1, last = 1; page <= last; page++) {
+    const res = await get(`${AIRP_API}/data/${name}?page=${page}&rowsPerPage=100&sortBy=id&descending=false`, { json: true })
+    last = res.last_page ?? 1
+    rows.push(...(res.data ?? []))
+    await sleep(800)
+  }
+  return rows
+}
+
 async function step(label, fn) {
   try {
     await fn()
@@ -98,8 +111,7 @@ await step('pharmacies (AIRP + OpenStreetMap)', async () => {
   })
 
   await step('AIRP (officines autorisées)', async () => {
-    const res = await source('api-officines-big.json', `${AIRP_API}/data/officines?page=1&rowsPerPage=5000&sortBy=id&descending=false`, { json: true })
-    const officines = res.data ?? []
+    const officines = await airpList('officines', 'api-officines-big.json')
     if (officines.length < 500) throw new Error(`liste incomplète (${officines.length})`)
     const missing = markAuthorized(data.pharmacies, officines)
     const n = data.pharmacies.filter((p) => p.authorized).length
@@ -128,17 +140,8 @@ await step('médicaments (AIRP)', async () => {
   const data = await readJson('medicaments.json')
   data.medications = data.medications.filter((r) => !r.z)
   for (const r of data.medications) for (const k of ['a', 'l', 'x', 'xo', 'o', 'r']) delete r[k]
-  let amm = []
-  if (FIX) amm = (await source('api-medications.json', '', { json: true })).data
-  else {
-    for (let page = 1, last = 1; page <= last; page++) {
-      const res = await get(`${AIRP_API}/data/medications?page=${page}&rowsPerPage=1000&sortBy=id&descending=false`, { json: true })
-      last = res.last_page ?? 1
-      amm.push(...(res.data ?? []))
-      await sleep(800)
-    }
-    if (amm.length < 1000) throw new Error(`liste incomplète (${amm.length})`)
-  }
+  const amm = await airpList('medications', 'api-medications.json')
+  if (amm.length < 1000) throw new Error(`liste incomplète (${amm.length})`)
   const latest = await source('api-medications-latest.json', `${AIRP_API}/data/medications/latest-update`, { json: true }).catch(() => undefined)
   const { enriched, added } = mergeAirpMedications(data.medications, amm, TODAY)
   data.sources.amm = { url: 'https://airp.ci/', label: 'Médicaments autorisés (AMM) — AIRP', modified: latest?.date ?? NOW, total: amm.length }
