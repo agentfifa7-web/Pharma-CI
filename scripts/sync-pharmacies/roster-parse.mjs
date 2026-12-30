@@ -8,14 +8,14 @@ import { ABIDJAN_COMMUNES, centerOf, resolveZone, strip, titleCase } from './com
 import { distanceM, nameSimilarity } from './official-parse.mjs'
 import { matchKey } from './parse.mjs'
 
-const MONTHS = ['JANVIER', 'FEVRIER', 'MARS', 'AVRIL', 'MAI', 'JUIN', 'JUILLET', 'AOUT', 'SEPTEMBRE', 'OCTOBRE', 'NOVEMBRE', 'DECEMBRE']
+export const MONTHS = ['JANVIER', 'FEVRIER', 'MARS', 'AVRIL', 'MAI', 'JUIN', 'JUILLET', 'AOUT', 'SEPTEMBRE', 'OCTOBRE', 'NOVEMBRE', 'DECEMBRE']
 const PHONE = /\b(?:0[157]|2[157])(?:[ .-]?\d{2}){4}\b/g
 const HANDOVER_HOUR = 8
 
 /** « SEMAINE DU SAMEDI 31 OCTOBRE AU VENDREDI 06 NOVEMBRE 2026 » → { start, end, label } */
 export function parseWeek(line) {
   const n = strip(line)
-  const m = n.match(/SEMAINE DU SAMEDI (\d{1,2})(?: ([A-Z]+))? AU VENDREDI (\d{1,2}) ([A-Z]+) (\d{4})/)
+  const m = n.match(/SEMAINE DU SAMEDI (\d{1,2})(?: ([A-Z]+))?(?: \d{4})? AU VENDREDI (\d{1,2}) ([A-Z]+) (\d{4})/)
   if (!m) return undefined
   const endMonth = MONTHS.indexOf(m[4])
   const startMonth = m[2] ? MONTHS.indexOf(m[2]) : endMonth
@@ -30,21 +30,25 @@ export function parseWeek(line) {
 
 const lead = (s) => s.length - s.trimStart().length
 const hasPhone = (s) => new RegExp(PHONE.source).test(s)
+/** « PHARMACIE DU PALAIS … TEL. » : le document écrit parfois le mot en entier au lieu de « PHCIE ». */
+const abbreviate = (text) => text.replace(/^(\s*|\S.*?\s{2,})PHARMACIE (?=.*\bTEL\b)/gim, '$1PHCIE ')
 const isNoise = (s) => /TOUR DE GARDE|PERMANENCE|^SEMAINE DU/.test(strip(s))
 
 /**
  * Période propre à une sous-section (« SAMEDI 03 AU SAMEDI 10 OCTOBRE 2026 : PHCIE … »,
  * « LUNDI 26 OCTOBRE AU DIMANCHE 01 NOVEMBRE: PHCIE … ») → { start, end, rest } (7 jours à partir de 8 h).
  */
-export function parseSubPeriod(line, year) {
+export function parseSubPeriod(line, weekStart = new Date().toISOString()) {
   const n = line.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim()
-  const m = n.match(/^(LUNDI|MARDI|MERCREDI|JEUDI|VENDREDI|SAMEDI|DIMANCHE) (\d{1,2})(?: ([A-Z]+))? AU (?:LUNDI|MARDI|MERCREDI|JEUDI|VENDREDI|SAMEDI|DIMANCHE) (\d{1,2}) ([A-Z]+)(?: (\d{4}))?\s*:\s*(.*)$/)
+  const m = n.match(/^(LUNDI|MARDI|MERCREDI|JEUDI|VENDREDI|SAMEDI|DIMANCHE) (\d{1,2})(?: ([A-Z]+))?(?: \d{4})? AU (?:LUNDI|MARDI|MERCREDI|JEUDI|VENDREDI|SAMEDI|DIMANCHE) (\d{1,2}) ([A-Z]+)(?: (\d{4}))?\s*:\s*(.*)$/)
   if (!m) return undefined
   const endMonth = MONTHS.indexOf(m[5])
   const startMonth = m[3] ? MONTHS.indexOf(m[3]) : endMonth
   if (startMonth < 0 || endMonth < 0) return undefined
-  const y = Number(m[6] ?? year)
+  const y = Number(m[6] ?? weekStart.slice(0, 4))
   const start = new Date(Date.UTC(startMonth > endMonth ? y - 1 : y, startMonth, Number(m[2]), HANDOVER_HOUR))
+  // Année non écrite, de décembre à janvier : celle qui tombe près de la semaine du document.
+  if (!m[6] && new Date(weekStart) - start > 180 * 86400000) start.setUTCFullYear(start.getUTCFullYear() + 1)
   // Le reste de la ligne (« PHCIE … ») est repris sur le texte d'origine, à la même position.
   const rest = line.trim().slice(line.trim().length - m[7].length)
   return { start: start.toISOString(), end: new Date(start.getTime() + 7 * 86400000).toISOString(), rest }
@@ -90,7 +94,7 @@ export function parseAbidjan(text) {
   let section
   let sub
   let current
-  const lines = text.split('\n')
+  const lines = abbreviate(text).split('\n')
   const flush = () => {
     if (current && week) {
       const e = parseEntry(current.text)
@@ -162,7 +166,7 @@ export function parseInterior(text) {
     }
     current = undefined
   }
-  for (const raw of text.split('\n')) {
+  for (const raw of abbreviate(text).split('\n')) {
     const line = raw.replace(/\f/g, '')
     const s = line.trim()
     if (!s) continue
@@ -171,7 +175,7 @@ export function parseInterior(text) {
     const section = strip(s).match(/^SOUS SECTION (?:DE |D )?(.+)$/)
     if (section) { flush(); city = placeOf(section[1]); sub = { start: '', end: '' }; continue }
     if (sub) {
-      const p = parseSubPeriod(s, week ? new Date(week.start).getUTCFullYear() : new Date().getUTCFullYear())
+      const p = parseSubPeriod(s, week?.start)
       if (p) {
         flush()
         sub = p
@@ -207,6 +211,29 @@ export function weeksOf(text) {
   return [...map.values()].sort((a, b) => a.start.localeCompare(b.start))
 }
 
+/**
+ * Documents d'un mois → contenu de garde/AAAA-MM.json. Refuse un document mal lu plutôt que de publier une liste fausse.
+ * `corrections` : feuilles « SEMAINE DU … » qui remplacent, pour leur semaine, la liste des seules communes qu'elles citent.
+ */
+export function buildRoster(month, abidjan, interior, corrections = []) {
+  const weeks = [...new Map([...weeksOf(abidjan), ...weeksOf(interior)].map((w) => [w.start, w])).values()].sort((a, b) => a.start.localeCompare(b.start))
+  if (!weeks[1]?.start.startsWith(month)) throw new Error(`Les semaines lues ne sont pas celles de ${month}`)
+  const lists = [[parseAbidjan(abidjan), 50, 'Abidjan'], [parseInterior(interior), 30, 'intérieur']]
+  for (const w of weeks) for (const [list, min, where] of lists) {
+    const n = list.filter((e) => e.week === w.start).length
+    if (n < min || n > 250) throw new Error(`${w.label}, ${where} : ${n} pharmacies lues — mise en page du document modifiée ?`)
+  }
+  let entries = lists.flatMap(([list]) => list)
+  const place = (e) => `${e.week}|${e.city}|${e.commune}`
+  for (const text of corrections) {
+    const fixed = /VILLES DE L.INTERIEUR/.test(strip(text)) ? parseInterior(text) : parseAbidjan(text)
+    if (!fixed.length || fixed.some((e) => !weeks.some((w) => w.start === e.week))) throw new Error(`Feuille rectificative de ${month} illisible`)
+    const places = new Set(fixed.map(place))
+    entries = [...entries.filter((e) => !places.has(place(e))), ...fixed]
+  }
+  return { month, source: 'Tour de garde officiel (Abidjan et villes de l’intérieur)', weeks, entries }
+}
+
 /* ---------- Fusion avec l'annuaire (public/data/pharmacies.json) ---------- */
 
 const digits = (s = '') => s.replace(/\D/g, '').slice(-10)
@@ -225,17 +252,18 @@ function jitter(center, seed) {
   return { lat: +(center.lat + Math.cos(a) * r).toFixed(5), lng: +(center.lng + Math.sin(a) * r).toFixed(5) }
 }
 
-/** Gardes du document regroupées par pharmacie (même nom, même ville, même commune). */
+/** Gardes du document regroupées par pharmacie : même nom et même ville, avec la même commune ou un numéro commun (la commune varie d'un mois à l'autre). */
 export function groupRoster(entries) {
   const groups = new Map()
   for (const e of entries) {
     const key = `${matchKey(e.name)}|${strip(e.city)}|${strip(e.commune ?? '')}`
-    const g = groups.get(key) ?? { key, name: e.name, city: e.city, commune: e.commune, quartier: e.quartier, address: e.address, phones: [], weeks: [] }
+    const twin = () => [...groups.values()].find((x) => sameText(x.city, e.city) && matchKey(x.name) === matchKey(e.name) && x.phones.some((p) => e.phones.includes(p)))
+    const g = groups.get(key) ?? twin() ?? { key, name: e.name, city: e.city, commune: e.commune, quartier: e.quartier, address: e.address, phones: [], weeks: [] }
     for (const p of e.phones) if (!g.phones.includes(p)) g.phones.push(p)
     if (!g.weeks.some((w) => w.start === e.week)) g.weeks.push({ start: e.week, end: e.end })
     g.address ??= e.address
     g.quartier ??= e.quartier
-    groups.set(key, g)
+    groups.set(g.key, g)
   }
   for (const g of groups.values()) g.weeks.sort((a, b) => a.start.localeCompare(b.start))
   return [...groups.values()]
@@ -263,14 +291,19 @@ export function mergeRoster(data, rosters, now = new Date()) {
   })
   const byPhone = new Map()
   for (const p of pharmacies) {
-    const d = digits(p.phone)
+    const raw = digits(p.phone)
+    // Fixe à 8 chiffres d’avant 2021 : le même numéro précédé de 27.
+    const d = raw.length === 8 ? `27${raw}` : raw
     if (d.length === 10) byPhone.set(d, [...(byPhone.get(d) ?? []), p])
   }
   const used = new Set()
   let matchedPhone = 0
   let matchedName = 0
   const added = []
-  for (const g of groupRoster(entries)) {
+  // Même numéro et même nom d'abord : une pharmacie au nom voisin ne doit pas prendre sa fiche.
+  const sure = (g) => g.phones.some((d) => byPhone.get(d)?.some((p) => sameText(p.city, g.city) && matchKey(p.name) === matchKey(g.name)))
+  const groups = groupRoster(entries).map((g) => [g, sure(g)]).sort((a, b) => b[1] - a[1]).map(([g]) => g)
+  for (const g of groups) {
     const inPlace = (p) => sameText(p.city, g.city) && (g.city !== 'Abidjan' || sameText(p.commune, g.commune))
     const byScore = (a, b) => nameSimilarity(g.name, b.name) - nameSimilarity(g.name, a.name)
     let match = g.phones.flatMap((d) => byPhone.get(d) ?? []).filter((p) => sameText(p.city, g.city) && !used.has(p.id)).sort(byScore)[0]
@@ -309,16 +342,24 @@ export function mergeRoster(data, rosters, now = new Date()) {
     added.push(p)
   }
   // Sur la période du document, la garde publiée ailleurs est remplacée par celle du document.
+  // Milieu de la période publiée : elle commence à 0 h et déborde de 8 h sur la semaine précédente.
+  const covered = (g) => {
+    const mid = new Date((new Date(g.start).getTime() + new Date(g.end).getTime()) / 2).toISOString()
+    return weekList.some((w) => w.start <= mid && mid < w.end)
+  }
   const from = weekList[0]?.start
+  const dropped = new Set()
   const to = weekList.at(-1)?.end
   const t = now.toISOString()
   const current = weekList.find((w) => w.start <= t && t < w.end)
   let onGarde = 0
   for (const p of pharmacies) {
-    if (p.garde && from && p.garde.end > from && p.garde.start < to) delete p.garde
+    if (p.garde && covered(p.garde)) { delete p.garde; if (!p.gardes) dropped.add(p) }
     const g = p.gardes?.find((x) => x.start <= t && t < x.end)
     if (g) { p.garde = g; onGarde++ }
   }
+  // Fiches créées par sync.mjs pour la seule liste publiée ailleurs : elles feraient doublon avec celles du document.
+  const kept = pharmacies.filter((p) => !(dropped.has(p) && p.id.startsWith('pg-g-')))
   const meta = { ...data }
   delete meta.pharmacies
   if (current) {
@@ -326,7 +367,7 @@ export function mergeRoster(data, rosters, now = new Date()) {
     meta.counts = { ...meta.counts, garde: onGarde }
   }
   meta.gardes = weekList
-  meta.roster = { label: ROSTER_SOURCE, from, to, pharmacies: groupRoster(entries).length, matchedPhone, matchedName, added: added.length }
-  meta.counts = { ...meta.counts, total: pharmacies.length }
-  return { ...meta, pharmacies }
+  meta.roster = { label: ROSTER_SOURCE, from, to, pharmacies: groups.length, matchedPhone, matchedName, added: added.length }
+  meta.counts = { ...meta.counts, total: kept.length }
+  return { ...meta, pharmacies: kept }
 }

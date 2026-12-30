@@ -3,7 +3,8 @@ name: Synchronisation des pharmacies
 # Récupère chaque jour les données publiques de https://www.pharmacies-de-garde.ci
 # (pharmacies de garde, annuaire, médicaments + prix, liste CMU, actualités) → public/data/*.json,
 # met les prix à jour avec la dernière liste des médicaments remboursables de la MUGEF-CI,
-# puis les complète avec des sources officielles ou libres (AIRP, OpenStreetMap, OMS, AIP, Ordre des pharmaciens).
+# puis les complète avec des sources officielles ou libres (AIRP, OpenStreetMap, OMS, AIP, Ordre des pharmaciens),
+# et avec le tour de garde mensuel de l'UNPPCI, qui fait foi sur les semaines qu'il couvre.
 on:
   schedule:
     - cron: '17 6 * * *' # tous les jours à 06:17 (heure d'Abidjan = UTC)
@@ -52,6 +53,8 @@ jobs:
           node scripts/sync-pharmacies/mugef.mjs
       - name: Sources officielles et libres (AIRP, OpenStreetMap, OMS, AIP, Ordre)
         run: node scripts/sync-pharmacies/official.mjs
+      - name: Nouveau tour de garde (UNPPCI)
+        run: node scripts/sync-pharmacies/unppci.mjs
       - name: Tour de garde officiel du mois (scripts/sync-pharmacies/garde/)
         run: node scripts/sync-pharmacies/roster.mjs
       - name: Publication des données

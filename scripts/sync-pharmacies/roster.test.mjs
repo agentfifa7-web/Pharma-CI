@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mergeRoster, parseAbidjan, parseEntry, parseInterior, parseWeek } from './roster-parse.mjs'
+import { buildRoster, groupRoster, mergeRoster, parseAbidjan, parseEntry, parseInterior, parseSubPeriod, parseWeek } from './roster-parse.mjs'
+import { monthArticles, monthDocs } from './unppci-parse.mjs'
 
 const C = ' '.repeat(50)
 const ABIDJAN = `                        TOUR DE GARDE DU MOIS D’OCTOBRE 2026
@@ -102,4 +103,55 @@ test('fusion : semaines de garde, ajout des pharmacies inconnues, garde de la se
   // Idempotent
   const again = mergeRoster(out, rosters, new Date('2026-11-02T12:00:00Z'))
   assert.deepEqual([again.pharmacies, again.garde, again.counts], [out.pharmacies, out.garde, out.counts])
+})
+
+test('semaine à cheval sur deux années', () => {
+  assert.equal(parseWeek('SEMAINE DU SAMEDI 26 DECEMBRE 2026 AU VENDREDI 01 JANVIER 2027').start, '2026-12-26T08:00:00.000Z')
+  assert.equal(parseSubPeriod('SAMEDI 26 DECEMBRE 2026 AU SAMEDI 02 JANVIER 2027 : PHCIE ASET').start, '2026-12-26T08:00:00.000Z')
+  assert.equal(parseSubPeriod('LUNDI 28 DECEMBRE AU DIMANCHE 03 JANVIER : PHCIE X', '2026-12-26T08:00:00.000Z').start, '2026-12-28T08:00:00.000Z')
+  assert.equal(parseSubPeriod('LUNDI 28 DECEMBRE AU DIMANCHE 03 JANVIER : PHCIE X', '2027-01-30T08:00:00.000Z').start, '2026-12-28T08:00:00.000Z')
+})
+
+test('même pharmacie, commune notée différemment : une seule fiche', () => {
+  const e = { city: 'Abidjan', name: 'PANACEA', phones: ['0711848345'] }
+  const groups = groupRoster([{ ...e, week: 'a', commune: 'Bingerville' }, { ...e, week: 'b', commune: 'Cocody' }, { ...e, week: 'c', commune: 'Cocody', phones: ['0100000000'] }])
+  assert.deepEqual(groups.map((g) => g.weeks.length), [2, 1])
+})
+
+test('mois suivant pas encore publié : la garde publiée ailleurs est conservée', () => {
+  const garde = { start: '2027-01-02T00:00:00.000Z', end: '2027-01-09T08:00:00.000Z' }
+  const data = { garde, counts: {}, pharmacies: [{ id: 'pg-1', name: 'Pharmacie X', city: 'Abidjan', commune: 'Abobo', phone: '', garde }] }
+  const out = mergeRoster(data, [{ weeks: [parseWeek('SEMAINE DU SAMEDI 26 DECEMBRE 2026 AU VENDREDI 01 JANVIER 2027')], entries: [] }], new Date('2027-01-02T12:00:00Z'))
+  assert.deepEqual([out.pharmacies[0].garde, out.garde], [garde, garde])
+})
+
+const page = (head, pad, label, n) => `${head}\n${pad}${label}${Array.from({ length: n }, (_, i) => `\nPHCIE ${label} N${i} / M. X – TEL. 07 00 00 00 ${10 + i}`).join('')}\n`
+const W1 = 'SEMAINE DU SAMEDI 05 AU VENDREDI 11 DECEMBRE 2026'
+const W2 = 'SEMAINE DU SAMEDI 12 AU VENDREDI 18 DECEMBRE 2026'
+
+test('mois complet : feuille rectificative appliquée, document mal lu refusé', () => {
+  const abj = [W1, W2].map((w) => page(w, C, 'ABOBO', 40) + `${C}COCODY\nPHCIE ANCIENNE / M. X – TEL. 07 11 11 11 11\n` + page('', C, 'YOPOUGON', 40)).join('')
+  const int = [W1, W2].map((w) => page(w, '', 'DALOA', 40)).join('')
+  const fix = `${W2}\n${C}COCODY\nPHCIE REMPLACANTE / M. X – TEL. 07 22 22 22 22\n`
+  const cocody = buildRoster('2026-12', abj, int, [fix]).entries.filter((e) => e.commune === 'Cocody')
+  assert.deepEqual(cocody.map((e) => [e.week.slice(0, 10), e.name]), [['2026-12-05', 'ANCIENNE'], ['2026-12-12', 'REMPLACANTE']])
+  assert.throws(() => buildRoster('2026-12', abj, page(W1, '', 'DALOA', 40)), /intérieur : 0/)
+  assert.throws(() => buildRoster('2027-01', abj, int), /2027-01/)
+})
+
+test('site de l’UNPPCI : articles du mois et documents à télécharger', () => {
+  const list = '<a href="?p=articles&id=304"><div class="articleListTitle">TOUR DE GARDE DU MOIS DE D&Eacute;CEMBRE 2026</div></a><a href="?p=articles&id=300"><div class="articleListTitle">TOUR DE GARDE DU MOIS D\'AO&Ucirc;T 2026</div></a><a href="?p=articles&id=1"><div class="articleListTitle">Communiqué</div></a>'
+  assert.deepEqual(monthArticles(list), [{ id: '304', month: '2026-12' }, { id: '300', month: '2026-08' }])
+  const link = (id, t) => `<a href="javascript:;" onclick="window.open('controllers/downloads.php?id=${id}','ipost')">\n ${t} </a>`
+  assert.deepEqual(monthDocs(link(991, 'GARDE OCTOBRE 2026') + link(992, 'GARDE INTERIEUR OCTOBRE 2026') + link(993, 'SEMAINE DU 17 AU 23 OCTOBRE 2026')), { abidjan: '991', interior: '992', corrections: ['993'] })
+})
+
+test('« PHARMACIE » en toutes lettres, ancien fixe à 8 chiffres, fiche provisoire en double', () => {
+  const abj = `${W1}\n${C}BINGERVILLE\nPHCIE HAVILA / M. X – TEL. 07 68 70 45 46\nPHARMACIE DU PALAIS / MME Y – TEL. 27 22 55 79 07/\nPHARMACIE EN FACE DU MARCHE\n`
+  const entries = parseAbidjan(abj)
+  assert.deepEqual(entries.map((e) => [e.name, e.phones]), [['HAVILA', ['0768704546']], ['DU PALAIS', ['2722557907']]])
+  const garde = { start: '2026-12-05T00:00:00.000Z', end: '2026-12-12T08:00:00.000Z' }
+  const base = { city: 'Abidjan', commune: 'Abobo' }
+  const out = mergeRoster({ counts: {}, pharmacies: [{ ...base, id: 'pg-1', name: 'Pharmacie du Palais', phone: '22 55 79 07' }, { ...base, id: 'pg-g-havila-km17', name: 'Pharmacie Havila', city: 'Km 17', phone: '', garde }] }, [{ weeks: [parseWeek(W1)], entries }], new Date('2026-12-06T12:00:00Z'))
+  assert.deepEqual(out.pharmacies.map((p) => [p.id, !!p.garde]), [['pg-1', true], ['rs-havila-abidjan-bingerville', true]])
 })

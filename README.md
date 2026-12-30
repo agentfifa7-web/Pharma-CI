@@ -148,10 +148,12 @@ npm run sync:pharmacies -- --fixtures   # hors ligne, à partir de scripts/sync-
   leurs coordonnées GPS. Sans correspondance, la position est celle du centre de la commune et l'application
   l'indique (« Position approximative ») ; l'itinéraire recherche alors la pharmacie par son nom.
 - **Tour de garde officiel du mois** : le programme mensuel (PDF d'Abidjan et des villes de l'intérieur) est
-  importé une fois dans `scripts/sync-pharmacies/garde/AAAA-MM.json`, puis fusionné chaque jour par
+  téléchargé chaque jour sur https://www.unppci.org (`unppci.mjs`, feuilles rectificatives comprises), enregistré
+  dans `scripts/sync-pharmacies/garde/AAAA-MM.json`, puis fusionné chaque jour par
   `npm run sync:garde` (étape du workflow après `official.mjs`). Chaque pharmacie reçoit ses semaines de garde
   (`gardes`), le site bascule seul sur la bonne semaine chaque samedi à 8 h, et la page « De garde » permet de
-  consulter les semaines suivantes. Sur la période couverte, ce document fait foi. Pour un nouveau mois :
+  consulter les semaines suivantes. Sur les semaines couvertes, ce document fait foi ; si un mois
+  tarde à paraître, la liste de pharmacies-de-garde.ci prend le relais. Import à la main, en secours :
 
   ```bash
   pdftotext -layout garde-abidjan.pdf abj.txt && pdftotext -layout garde-interieur.pdf int.txt
