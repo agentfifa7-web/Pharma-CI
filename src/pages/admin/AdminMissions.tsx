@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom'
 import { ChevronDown, RefreshCw, Truck, XCircle } from 'lucide-react'
 import { MISSION_LABEL, useStore } from '../../store/useStore'
 import { MISSION_TONE, missionAgent } from '../../data/statusUi'
-import { FRAUD_PRICE_GAP } from '../../lib/pricing'
+import { FRAUD_PRICE_GAP, paidAmount, refundOf } from '../../lib/pricing'
+import { decidePayment } from '../../lib/sync'
+import { syncOnce } from '../../lib/syncEngine'
 import { dateTimeFr, fcfa } from '../../lib/format'
 import { Badge, Button, Chips, Notice, PageHeader, Stat, cx } from '../../components/ui'
 import type { Mission, MissionStatus } from '../../types'
@@ -21,6 +23,7 @@ export default function AdminMissions() {
   const agents = useStore((s) => s.agents)
   const cancelMission = useStore((s) => s.cancelMission)
   const assignAgent = useStore((s) => s.assignAgent)
+  const adminCode = useStore((s) => s.adminCode)
   const [filter, setFilter] = useState<Filter>('toutes')
   const [open, setOpen] = useState<string | null>(null)
 
@@ -33,10 +36,10 @@ export default function AdminMissions() {
   )
 
   const pay = useMemo(() => {
-    const paid = missions.reduce((s, m) => s + m.estimate.service + m.estimate.delivery, 0)
+    const paid = missions.reduce((s, m) => s + paidAmount(m), 0)
     const earned = missions.filter((m) => m.status === 'livree').reduce((s, m) => s + m.estimate.service + m.estimate.delivery, 0)
-    const refunds = missions.filter((m) => m.status === 'annulee')
-    const refundTotal = refunds.reduce((s, m) => s + m.estimate.service + m.estimate.delivery, 0)
+    const refunds = missions.map((m) => ({ m, ...refundOf(m) })).filter((r) => r.amount > 0)
+    const refundTotal = refunds.reduce((s, r) => s + r.amount, 0)
     const invoices = missions.reduce((s, m) => s + (m.invoice?.amount ?? 0), 0)
     return { paid, earned, refunds, refundTotal, invoices }
   }, [missions])
@@ -44,6 +47,13 @@ export default function AdminMissions() {
   const cancel = (m: Mission) => {
     const reason = window.prompt(`Motif d'annulation de ${m.id} :`, 'Annulée par l\'administration')
     if (reason) cancelMission(m.id, reason)
+  }
+
+  const refund = async (m: Mission, amount: number) => {
+    if (!window.confirm(`Avez-vous bien renvoyé ${fcfa(amount)} à ${m.patientName} (${m.patientPhone ?? 'sans téléphone'}) depuis Wave ?`)) return
+    const res = await decidePayment(adminCode, m.id, 'rembourse')
+    if (!res.ok) window.alert(res.error)
+    void syncOnce()
   }
 
   const statuses = Object.keys(MISSION_LABEL) as MissionStatus[]
@@ -134,25 +144,25 @@ export default function AdminMissions() {
       <section id="paiements" className="scroll-mt-28">
         <h2 className="mb-3 text-base font-bold">Paiements & remboursements</h2>
         <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat label="Encaissé (service + livraison)" value={<span className="text-xl">{fcfa(pay.paid)}</span>} />
+          <Stat label="Encaissé (paiements vérifiés)" value={<span className="text-xl">{fcfa(pay.paid)}</span>} />
           <Stat label="Acquis (missions livrées)" value={<span className="text-xl">{fcfa(pay.earned)}</span>} />
           <Stat label="Factures pharmacies" value={<span className="text-xl">{fcfa(pay.invoices)}</span>} tone="slate" />
-          <Stat label="Remboursements à traiter" value={<span className="text-xl">{fcfa(pay.refundTotal)}</span>} hint={`${pay.refunds.length} mission(s) annulée(s)`} tone={pay.refunds.length ? 'red' : 'slate'} />
+          <Stat label="Remboursements à traiter" value={<span className="text-xl">{fcfa(pay.refundTotal)}</span>} hint={`${pay.refunds.length} mission(s) annulée(s) ou trop payée(s)`} tone={pay.refunds.length ? 'red' : 'slate'} />
         </div>
         <Panel title="Remboursements">
           {pay.refunds.length === 0 ? (
             <p className="py-4 text-center text-sm text-slate-500">Aucun remboursement en attente.</p>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {pay.refunds.map((m) => (
+              {pay.refunds.map(({ m, amount, toVerify }) => (
                 <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-                  <span><span className="font-mono text-xs font-semibold">{m.id}</span> · {m.patientName} · {m.paymentMethod}</span>
-                  <span className="flex items-center gap-2"><span className="font-semibold tabular-nums">{fcfa(m.estimate.service + m.estimate.delivery)}</span><Badge tone="orange">remboursement à traiter</Badge></span>
+                  <span><span className="font-mono text-xs font-semibold">{m.id}</span> · {m.patientName} · {m.patientPhone ?? 'sans téléphone'} · {m.status === 'annulee' ? 'annulée' : 'facture inférieure à l\'estimation'}</span>
+                  <span className="flex items-center gap-2"><span className="font-semibold tabular-nums">{fcfa(amount)}</span>{toVerify && <Badge tone="orange">paiement à vérifier dans Wave</Badge>}<Button size="sm" variant="soft" onClick={() => void refund(m, amount)}>Marquer remboursé</Button></span>
                 </li>
               ))}
             </ul>
           )}
-          <Notice tone="blue" className="mt-3">Démonstration : en production, les remboursements sont exécutés via l'opérateur de paiement (Mobile Money, carte) et journalisés.</Notice>
+          <Notice tone="blue" className="mt-3">Renvoyez l'argent depuis Wave Business, puis appuyez sur « Marquer remboursé ». Le site n'envoie pas d'argent lui-même.</Notice>
         </Panel>
       </section>
       <PurgeMissions />

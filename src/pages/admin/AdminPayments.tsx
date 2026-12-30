@@ -3,6 +3,7 @@ import { CheckCircle2, ImagePlus, RefreshCw, Wallet, XCircle } from 'lucide-reac
 import { useStore } from '../../store/useStore'
 import { decidePayment, getPaymentSettings, listPendingPayments, savePaymentSettings } from '../../lib/sync'
 import { dateTimeFr, fcfa } from '../../lib/format'
+import { duePayment } from '../../lib/pricing'
 import { withDefaultWave } from '../../data/wave'
 import type { Mission, PaymentSettings } from '../../types'
 import { Button, Card, EmptyState, Input, Notice, PageHeader, Textarea } from '../../components/ui'
@@ -78,7 +79,7 @@ export default function AdminPayments() {
       const answer = window.prompt('Message pour le client (facultatif) :', 'Paiement introuvable dans Wave. Vérifiez la référence ou le montant, ou contactez le support.')
       if (answer === null) return
       note = answer
-    } else if (!window.confirm(`Confirmer que ${fcfa(m.payment?.amount ?? m.estimate.total)} (réf. ${m.payment?.reference ?? '—'}) est bien arrivé sur votre compte Wave ? La mission partira chez les agents.`)) return
+    } else if (!window.confirm(`Confirmer que ${fcfa(duePayment(m).amount)} (réf. ${duePayment(m).reference ?? '—'}) est bien arrivé sur votre compte Wave ? ${m.status === 'ecart_prix' ? 'L\'agent pourra livrer.' : 'La mission partira chez les agents.'}`)) return
     const res = await decidePayment(adminCode, m.id, decision, note)
     if (!res.ok) setError(res.error)
     void load()
@@ -122,27 +123,31 @@ export default function AdminPayments() {
         <EmptyState icon={<Wallet size={26} />} title="Aucun paiement en attente" text="Les nouvelles commandes apparaissent ici (actualisation toutes les 20 secondes)." />
       ) : (
         <div className="mb-6 space-y-3">
-          {pending.map((m) => (
-            <Card key={m.id} className={m.payment?.reference && !m.payment.refusedNote ? 'border-sky-300' : ''}>
+          {pending.map((m) => {
+            const due = duePayment(m)
+            return (
+            <Card key={m.id} className={due.reference && !due.refusedNote ? 'border-sky-300' : ''}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="font-mono text-sm font-bold">{m.id}</p>
                   <p className="text-sm text-slate-600">{m.patientName} · {m.patientPhone ?? 'sans téléphone'} · {dateTimeFr(m.createdAt)}</p>
+                  {m.status === 'ecart_prix' && <p className="text-sm font-semibold text-amber-700">Différence de prix : facture {fcfa(m.invoice?.amount ?? 0)}, estimation {fcfa(m.estimate.medications)}</p>}
                 </div>
-                <p className="text-xl font-extrabold tabular-nums">{fcfa(m.payment?.amount ?? m.estimate.total)}</p>
+                <p className="text-xl font-extrabold tabular-nums">{fcfa(due.amount)}</p>
               </div>
-              {m.payment?.reference ? (
-                <p className="mt-2 text-sm">Référence Wave donnée par le client : <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-bold select-all">{m.payment.reference}</span>{m.payment.declaredAt ? ` (le ${dateTimeFr(m.payment.declaredAt)})` : ''}</p>
+              {due.reference ? (
+                <p className="mt-2 text-sm">Référence Wave donnée par le client : <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-bold select-all">{due.reference}</span>{due.declaredAt ? ` (le ${dateTimeFr(due.declaredAt)})` : ''}</p>
               ) : (
                 <p className="mt-2 text-sm text-slate-500">Le client n'a pas encore indiqué de référence de paiement.</p>
               )}
-              {m.payment?.refusedNote && <p className="mt-1 text-xs text-red-700">Déjà signalé au client : {m.payment.refusedNote}</p>}
+              {due.refusedNote && <p className="mt-1 text-xs text-red-700">Déjà signalé au client : {due.refusedNote}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button size="sm" onClick={() => void decide(m, 'recu')}><CheckCircle2 size={14} /> Paiement reçu</Button>
                 <Button size="sm" variant="outline" className="text-red-700" onClick={() => void decide(m, 'introuvable')}><XCircle size={14} /> Paiement introuvable</Button>
               </div>
             </Card>
-          ))}
+            )
+          })}
         </div>
       )}
 

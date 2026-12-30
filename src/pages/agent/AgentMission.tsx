@@ -117,9 +117,9 @@ export default function AgentMission() {
 
           {m.status === 'ecart_prix' && (
             <Card className="mb-4 border-amber-300 bg-amber-50">
-              <p className="flex items-center gap-2 font-bold text-amber-900"><Hourglass size={18} /> En attente de la décision du patient</p>
+              <p className="flex items-center gap-2 font-bold text-amber-900"><Hourglass size={18} /> En attente du patient</p>
               <p className="mt-1 text-sm text-amber-900/80">
-                Le montant de la facture ({fcfa(m.invoice?.amount ?? 0)}) dépasse l'estimation ({fcfa(m.estimate.medications)}). Le patient doit accepter ou refuser avant la suite.
+                Le montant de la facture ({fcfa(m.invoice?.amount ?? 0)}) dépasse l'estimation ({fcfa(m.estimate.medications)}). Le patient doit payer la différence ou refuser : attendez la confirmation de PHARMA CI avant de livrer.
               </p>
             </Card>
           )}

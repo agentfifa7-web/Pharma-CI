@@ -10,6 +10,8 @@ export const CATEGORIES: { value: TicketCategory; label: string; emoji: string; 
   { value: 'application', label: "L'application ne marche pas", emoji: '📱', for: ['client', 'agent'] },
   { value: 'compte', label: 'Mon compte / code agent', emoji: '🔑', for: ['agent'] },
   { value: 'securite', label: 'Sécurité / comportement', emoji: '🛡️', for: ['client', 'agent'] },
+  // Envoyé seulement depuis la page « Mon expérience ».
+  { value: 'pharmacovigilance', label: 'Effet indésirable / qualité d\'un médicament', emoji: '🚨', for: [] },
   { value: 'autre', label: 'Autre souci', emoji: '💬', for: ['client', 'agent'] },
 ]
 

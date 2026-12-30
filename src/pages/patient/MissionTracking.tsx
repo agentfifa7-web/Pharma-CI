@@ -27,7 +27,7 @@ export default function MissionTracking() {
   const missions = useStore((s) => s.missions)
   const agents = useStore((s) => s.agents)
   const prescriptions = useStore((s) => s.prescriptions)
-  const decidePrice = useStore((s) => s.decidePrice)
+  const refusePrice = useStore((s) => s.refusePrice)
   const cancelMission = useStore((s) => s.cancelMission)
   const rateMission = useStore((s) => s.rateMission)
 
@@ -145,14 +145,17 @@ export default function MissionTracking() {
             <div className="rounded-xl bg-white p-3"><p className="text-xs text-slate-500">Estimation</p><p className="text-lg font-extrabold tabular-nums">{fcfa(m.estimate.medications)}</p></div>
             <div className="rounded-xl bg-white p-3 ring-2 ring-amber-400"><p className="text-xs text-slate-500">Facture pharmacie</p><p className="text-lg font-extrabold tabular-nums text-amber-700">{fcfa(m.invoice.amount)}</p></div>
           </div>
-          <p className="mt-2 text-sm text-amber-900">Différence : <b>+{fcfa(gap)}</b>. Les médicaments sont facturés par la pharmacie ; acceptez-vous ce montant ?</p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <Button variant="outline" className="border-red-200 text-red-700" onClick={() => decidePrice(m.id, 'refuse')}><XCircle size={16} /> Refuser</Button>
-            <Button onClick={() => decidePrice(m.id, 'accepte')}><Check size={16} /> Accepter</Button>
-          </div>
-          <p className="mt-2 text-xs text-amber-800">En cas de refus, la mission est annulée et l'ordonnance déverrouillée.</p>
+          <p className="mt-2 text-sm text-amber-900">Différence : <b>+{fcfa(gap)}</b>. Pour accepter, payez cette différence ci-dessous. Sinon, refusez.</p>
+          {/* Différence déjà déclarée payée : plus de refus possible, l'administration vérifie. */}
+          {(!m.payment?.complement?.reference || m.payment.complement.refusedNote) && (
+            <>
+              <Button variant="outline" className="mt-3 w-full border-red-200 text-red-700" onClick={() => window.confirm('Refuser ce montant et annuler la mission ?') && refusePrice(m.id)}><XCircle size={16} /> Refuser et annuler</Button>
+              <p className="mt-2 text-xs text-amber-800">En cas de refus, la mission est annulée, l'ordonnance déverrouillée et PHARMA CI vous rembourse.</p>
+            </>
+          )}
         </div>
       )}
+      {m.status === 'ecart_prix' && <WavePayment mission={m} />}
 
       {/* OTP */}
       {showOtp && (
@@ -215,7 +218,7 @@ export default function MissionTracking() {
                 <span className="text-right font-semibold tabular-nums">{fcfa(m.estimate.delivery)}</span>
               </div>
               <p className="mt-3 border-t border-slate-100 pt-2 text-xs text-slate-500">
-                Service et livraison payés via {m.paymentMethod}. Le montant définitif des médicaments correspond à la facture émise par la pharmacie.
+                Estimation payée avant l'achat via {m.paymentMethod}. Le montant définitif des médicaments correspond à la facture émise par la pharmacie.
               </p>
             </Card>
           </Section>
@@ -419,7 +422,7 @@ function downloadReceipt(m: Mission, agentName?: string, pharmacyName?: string) 
     'SERVICE PHARMA CI (facturé par PHARMA CI)',
     `  Service : ${fcfa(m.estimate.service)}`,
     `  Livraison : ${fcfa(m.estimate.delivery)}`,
-    `  Total payé (${m.paymentMethod}) : ${fcfa(m.estimate.service + m.estimate.delivery)}`,
+    `  Total service et livraison (${m.paymentMethod}) : ${fcfa(m.estimate.service + m.estimate.delivery)}`,
     sep,
     'MÉDICAMENTS (facturés par la pharmacie — voir facture originale)',
     ...(m.invoice?.lines.map((l) => `  ${l.obtained ? '[x]' : '[ ]'} ${l.label} x${l.quantity} : ${l.obtained ? fcfa(l.amount) : 'non obtenu'}`) ?? ['  —']),

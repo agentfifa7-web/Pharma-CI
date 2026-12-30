@@ -92,6 +92,7 @@ function TicketCard({ t, onChange }: { t: SupportTicket; onChange: (t: SupportTi
         {dateTimeFr(t.createdAt)} · {categoryLabel(t.category).emoji} {categoryLabel(t.category).label}{t.missionId && ` · commande ${t.missionId}`}
       </p>
       <p className="mt-2 text-sm whitespace-pre-line text-slate-700">{t.message}</p>
+      {t.category === 'pharmacovigilance' && <Notice tone="orange" className="mt-2">À déclarer à l'AIRP par vos soins (<a href="https://airp.ci/" target="_blank" rel="noreferrer" className="font-semibold underline">airp.ci</a>) : le site ne transmet rien automatiquement.</Notice>}
       <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
         <span className="font-semibold">{t.name || 'Sans nom'}</span>
         <span className="text-slate-500">{t.phone}</span>

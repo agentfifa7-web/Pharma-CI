@@ -4,12 +4,14 @@ import type { Mission, PaymentSettings } from '../types'
 import { useStore } from '../store/useStore'
 import { getPaymentSettings } from '../lib/sync'
 import { fcfa } from '../lib/format'
+import { duePayment } from '../lib/pricing'
 import { withDefaultWave } from '../data/wave'
 import { Button, Card, Input, Notice } from './ui'
 
 /**
  * Paiement Wave AVANT l'achat : le patient paie avec le QR code marchand de PHARMA CI, puis indique la référence
  * de sa transaction. PHARMA CI la vérifie dans Wave Business ; la mission part ensuite chez les agents.
+ * Sert aussi à payer la différence quand la facture de la pharmacie dépasse l'estimation.
  */
 export default function WavePayment({ mission: m }: { mission: Mission }) {
   const declarePayment = useStore((s) => s.declarePayment)
@@ -19,8 +21,10 @@ export default function WavePayment({ mission: m }: { mission: Mission }) {
   const [error, setError] = useState('')
   useEffect(() => { void getPaymentSettings().then((s) => setSettings(withDefaultWave(s))) }, [])
 
-  const amount = m.payment?.amount ?? m.estimate.total
-  const declared = !!m.payment?.reference && !m.payment.refusedNote
+  const due = duePayment(m)
+  const { amount } = due
+  const extra = m.status === 'ecart_prix'
+  const declared = !!due.reference && !due.refusedNote
   const send = async () => {
     setSending(true)
     setError('')
@@ -34,16 +38,18 @@ export default function WavePayment({ mission: m }: { mission: Mission }) {
     <Card className="mb-4 border-sky-300">
       <p className="flex items-center gap-2 text-lg font-extrabold"><Wallet size={20} className="text-sky-600" /> Payez {fcfa(amount)} par Wave</p>
       <p className="mt-1 text-sm text-slate-600">
-        Le paiement se fait <b>avant l'achat</b> des médicaments. Dès que PHARMA CI a vérifié votre paiement, la mission part chez les agents.
+        {extra
+          ? <>C'est la <b>différence</b> entre la facture de la pharmacie et ce que vous avez déjà payé. Dès que PHARMA CI l'a vérifiée, l'agent vous livre.</>
+          : <>Le paiement se fait <b>avant l'achat</b> des médicaments. Dès que PHARMA CI a vérifié votre paiement, la mission part chez les agents.</>}
       </p>
 
-      {m.payment?.refusedNote && (
-        <Notice tone="red" className="mt-3"><b>Paiement non trouvé.</b> {m.payment.refusedNote}</Notice>
+      {due.refusedNote && (
+        <Notice tone="red" className="mt-3"><b>Paiement non trouvé.</b> {due.refusedNote}</Notice>
       )}
 
       {declared ? (
         <Notice tone="blue" className="mt-3">
-          <b>Paiement en cours de vérification.</b> Référence envoyée : <span className="font-mono">{m.payment?.reference}</span>. Vous serez prévenu ici dès
+          <b>Paiement en cours de vérification.</b> Référence envoyée : <span className="font-mono">{due.reference}</span>. Vous serez prévenu ici dès
           que PHARMA CI l'aura confirmé (en général en quelques minutes, aux heures d'ouverture).
         </Notice>
       ) : (

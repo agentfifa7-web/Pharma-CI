@@ -80,7 +80,7 @@ for (let i = 0; i < 10; i++) await call('POST', '/missions', { body: { mission: 
 r = await call('POST', '/missions', { body: { mission: { ...mission, id: 'MIS-ZZZZZZ' } } }); assert.equal(r.status, 429)
 // Diagnostic protégé
 r = await call('GET', '/?diagnostic'); assert.equal(r.body.base, undefined); assert.ok(r.body.diagnostic)
-r = await call('GET', '/?diagnostic=admin-secret'); assert.equal(typeof r.body.base, 'object'); assert.equal(r.body.version, 18)
+r = await call('GET', '/?diagnostic=admin-secret'); assert.equal(typeof r.body.base, 'object'); assert.equal(r.body.version, 19)
 
 // ---- Comptes de connexion ----
 ip = '4.4.4.4'
@@ -164,6 +164,41 @@ r = await call('DELETE', `/reviews/${bad}`, { h: B(ibra) }); assert.equal(r.stat
 r = await call('GET', '/reviews?all=1', { h: { 'X-Admin-Code': 'admin-secret' } }); assert.equal(r.body.reviews.length, 1)
 r = await call('DELETE', `/reviews/${r.body.reviews[0].id}`, { h: { 'X-Admin-Code': 'admin-secret' } }); assert.equal(r.status, 200)
 r = await call('GET', '/reviews/summary'); assert.deepEqual(r.body.ratings, {})
+// ---- v19 : facture supérieure à l'estimation, remboursements ----
+ip = '5.5.5.6'
+{
+  const AG = { 'X-Agent-Code': b.code }, AD = { 'X-Admin-Code': 'admin-secret' }, M = '/missions/MIS-GAP001'
+  const get = async () => (await call('GET', M, { h: PT })).body.mission
+  const put = async (change, h, extra) => { const cur = await get(); return call('PUT', M, { body: { mission: { ...cur, ...change }, baseRev: cur.rev, ...extra }, h }) }
+  const pay = (decision) => call('PUT', M + '/paiement', { body: { decision }, h: AD })
+  await call('POST', '/missions', { body: { mission: { ...mission, id: 'MIS-GAP001', estimate: { medications: 4000, service: 200, delivery: 800, total: 5000 } } } })
+  assert.equal((await pay('recu')).status, 200)
+  assert.equal((await put({ status: 'agent_affecte', agentId: b.agentId }, AG)).status, 200)
+  assert.equal((await put({ status: 'achat_effectue', invoice: { amount: 6000 } }, AG)).status, 403, 'facture plus chère : passage obligé par ecart_prix')
+  assert.equal((await put({ status: 'ecart_prix', invoice: { amount: 6000 } }, AG)).status, 200)
+  assert.equal((await put({ status: 'achat_effectue', priceDecision: 'accepte' }, PT)).status, 403, 'accepter ne suffit pas')
+  assert.equal((await put({ status: 'en_route', invoice: { amount: 1 } }, AG)).status, 403)
+  assert.equal((await pay('recu')).status, 409, 'rien à confirmer avant déclaration')
+  assert.equal((await put({ invoice: { amount: 1 }, payment: { complement: { reference: 'T_GAP', amount: 1, confirmedAt: 'x' } } }, PT)).status, 200)
+  let g = await get(); assert.equal(g.invoice.amount, 6000); assert.equal(g.payment.complement.amount, 2000); assert.equal(g.payment.complement.confirmedAt, undefined); assert.ok(g.payment.confirmedAt)
+  assert.ok((await call('GET', '/payments-pending', { h: AD })).body.missions.some((x) => x.id === 'MIS-GAP001'))
+  assert.equal((await pay('introuvable')).status, 200); g = await get(); assert.ok(g.payment.complement.refusedNote); assert.equal(g.status, 'ecart_prix')
+  assert.equal((await pay('recu')).status, 200); g = await get()
+  assert.equal(g.status, 'achat_effectue'); assert.ok(g.payment.complement.confirmedAt); assert.equal(g.payment.complement.refusedNote, undefined); assert.equal(g.payment.amount, 5000)
+  assert.equal((await put({ status: 'annulee' }, PT)).status, 403, "pas d'annulation par le patient après l'achat")
+  assert.equal((await put({ status: 'en_route' }, AG)).status, 200)
+  assert.equal((await pay('rembourse')).status, 409, 'pas de remboursement en cours de mission')
+  assert.equal((await put({ status: 'livree' }, AG, { otp: '4321' })).status, 200)
+  assert.equal((await pay('rembourse')).status, 200); assert.ok((await get()).payment.refundedAt)
+  assert.equal((await pay('rembourse')).status, 409, 'un seul remboursement')
+  // Annuler puis se déclarer payé ne contourne pas le paiement
+  const F = '/missions/MIS-FREE01'
+  await call('POST', '/missions', { body: { mission: { ...mission, id: 'MIS-FREE01' } } })
+  let f = (await call('GET', F, { h: PT })).body.mission
+  assert.equal((await call('PUT', F, { body: { mission: { ...f, status: 'annulee' }, baseRev: f.rev }, h: PT })).status, 200)
+  f = (await call('GET', F, { h: PT })).body.mission
+  assert.equal((await call('PUT', F, { body: { mission: { ...f, status: 'payee' }, baseRev: f.rev }, h: PT })).status, 403)
+}
 // Trop d'essais de mot de passe
 ip = '4.4.4.7'
 for (let i = 0; i < 10; i++) await call('POST', '/auth/login', { body: { phone: '0505050505', password: 'x' + i } })

@@ -263,6 +263,7 @@ export default function PrescriptionDetail() {
               <p className="mt-1 text-xs leading-relaxed">
                 Un médicament sorti de la pharmacie ne peut pas être rendu : vous payez donc d'abord <b>{fcfa(estimate.total)}</b> par Wave
                 (QR code PHARMA CI à l'étape suivante). Dès que PHARMA CI a vérifié votre paiement, la mission part chez les agents.
+                Si la facture de la pharmacie dépasse l'estimation, vous paierez la différence avant la livraison, ou vous pourrez refuser.
               </p>
             </div>
 

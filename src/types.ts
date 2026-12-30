@@ -183,7 +183,13 @@ export type Mission = {
   ownerId?: string
 }
 
-export type MissionPayment = { method?: string; amount: number; reference?: string; declaredAt?: string; confirmedAt?: string; refusedNote?: string }
+export type MissionPayment = {
+  method?: string; amount: number; reference?: string; declaredAt?: string; confirmedAt?: string; refusedNote?: string
+  /** Différence payée en plus quand la facture dépasse l'estimation. */
+  complement?: Omit<MissionPayment, 'complement' | 'refundedAt'>
+  /** Remboursement effectué par l'administration. */
+  refundedAt?: string
+}
 
 /** Coordonnées Wave du marchand PHARMA CI (réglées par l'administratrice). */
 export type PaymentSettings = { waveQr?: string; waveLink?: string; waveName?: string; waveNumber?: string; note?: string }
@@ -244,7 +250,8 @@ export type VigilanceReport = {
   description: string
   severity?: 'faible' | 'moderee' | 'grave'
   createdAt: string
-  status: 'recu' | 'transmis_airp' | 'clos'
+  /** Signalement reçu par PHARMA CI (numéro de suivi au support) ; absent : resté sur ce téléphone. */
+  ticketId?: string
   stars?: number
 }
 
@@ -354,7 +361,7 @@ export type HealthPlace = {
 export type SupportContact = { phone?: string; whatsapp?: string; email?: string; hours?: string; note?: string }
 
 export type TicketStatus = 'nouveau' | 'en_cours' | 'resolu'
-export type TicketCategory = 'commande' | 'livraison' | 'paiement' | 'application' | 'compte' | 'securite' | 'autre'
+export type TicketCategory = 'commande' | 'livraison' | 'paiement' | 'application' | 'compte' | 'securite' | 'pharmacovigilance' | 'autre'
 
 /** Signalement envoyé au support par un client ou un agent. */
 export type SupportTicket = {

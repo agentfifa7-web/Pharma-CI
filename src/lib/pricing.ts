@@ -1,4 +1,4 @@
-import type { LatLng, PrescriptionLine } from '../types'
+import type { LatLng, Mission, MissionPayment, PrescriptionLine } from '../types'
 import { medById } from '../data/medications'
 import { distanceKm } from './geo'
 
@@ -44,4 +44,29 @@ export function buildEstimate(lines: PrescriptionLine[], nearestPharmacy: LatLng
   const service = serviceFee(meds.total)
   const delivery = deliveryFee(nearestPharmacy, home)
   return { medications: meds.total, service, delivery, total: meds.total + service + delivery, unknown: meds.unknown, priced: meds.priced, allConfirmed: meds.allConfirmed }
+}
+
+/** Paiement attendu du patient : la mission, ou la différence quand la facture dépasse l'estimation. */
+export function duePayment(m: Mission): MissionPayment {
+  if (m.status !== 'ecart_prix') return m.payment ?? { amount: m.estimate.total }
+  return m.payment?.complement ?? { amount: (m.invoice?.amount ?? 0) - m.estimate.medications }
+}
+
+const payments = (m: Mission) => [m.payment, m.payment?.complement].filter((p) => !!p)
+const sum = (list: { amount: number }[]) => list.reduce((s, p) => s + p.amount, 0)
+
+/** Montant reçu et vérifié par PHARMA CI pour une mission. */
+export const paidAmount = (m: Mission) => sum(payments(m).filter((p) => p.confirmedAt))
+
+/**
+ * Montant à rendre au patient : tout ce qu'il a payé si la mission est annulée, le trop-perçu si la facture est
+ * inférieure à l'estimation. `toVerify` : un paiement déclaré n'a pas encore été retrouvé dans Wave.
+ */
+export function refundOf(m: Mission): { amount: number; toVerify: boolean } {
+  if (m.payment?.refundedAt) return { amount: 0, toVerify: false }
+  if (m.status === 'livree' && m.invoice)
+    return { amount: Math.max(0, paidAmount(m) - m.invoice.amount - m.estimate.service - m.estimate.delivery), toVerify: false }
+  if (m.status !== 'annulee') return { amount: 0, toVerify: false }
+  const claimed = payments(m).filter((p) => p.confirmedAt || (p.reference && !p.refusedNote))
+  return { amount: sum(claimed), toVerify: claimed.some((p) => !p.confirmedAt) }
 }

@@ -1,14 +1,14 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type {
-  Agent, FamilyProfile, FraudEvent, InsurerPartner, Invoice, LatLng, Mission, MissionStatus, Prescription, SupportContact, SupportTicket,
+  Agent, FamilyProfile, InsurerPartner, Invoice, LatLng, Mission, MissionStatus, Prescription, SupportContact, SupportTicket,
   PrescriptionLine, PrescriptionStatus, Rating, Treatment, UserInsurance, VigilanceReport,
 } from '../types'
 import { PHARMACIES } from '../data/pharmacies'
 import { ABIDJAN, distanceKm, lerp, travelMinutes } from '../lib/geo'
 import { otpCode, prescriptionIdFrom, randomCode, uid } from '../lib/crypto'
 import { rankAgents } from '../lib/assign'
-import { FRAUD_PRICE_GAP } from '../lib/pricing'
+import { duePayment } from '../lib/pricing'
 import { createMission, deleteAgent, saveAgent, updateMission, type SyncAuth } from '../lib/sync'
 import { logoutRemote, type Account } from '../lib/auth'
 import { normalizeCiPhone } from '../lib/phone'
@@ -87,10 +87,10 @@ type State = {
   supportTickets: SupportTicket[]
   treatments: Treatment[]
   reports: VigilanceReport[]
-  fraud: FraudEvent[]
+  /** Alertes anti-fraude (voir lib/fraud) traitées sur cet appareil. */
+  resolvedFraud: string[]
   notifications: Notification[]
   audit: AuditEntry[]
-  duplicateAttempts: number
 
   // Profil
   setUser: (u: Partial<State['user']>) => void
@@ -120,7 +120,8 @@ type State = {
   reportUnavailable: (missionId: string, option: 'autre_pharmacie' | 'informer' | 'partielle' | 'annuler', note: string) => void
   /** L'agent a finalement trouvé le médicament manquant : le patient est prévenu. */
   reportFound: (missionId: string, note: string) => void
-  decidePrice: (missionId: string, decision: 'accepte' | 'refuse') => void
+  /** Facture supérieure à l'estimation refusée par le patient (l'accepter = payer la différence, voir declarePayment). */
+  refusePrice: (missionId: string) => void
   startDelivery: (missionId: string) => void
   tickDelivery: (missionId: string) => void
   confirmDelivery: (missionId: string, code: string) => boolean
@@ -174,10 +175,9 @@ type State = {
   markTaken: (id: string, slot: string) => void
 
   // Pharmacovigilance
-  addReport: (r: Omit<VigilanceReport, 'id' | 'createdAt' | 'status'>) => VigilanceReport
+  addReport: (r: Omit<VigilanceReport, 'id' | 'createdAt'>) => VigilanceReport
 
   // Anti-fraude / notifications
-  addFraud: (f: Omit<FraudEvent, 'id' | 'at' | 'resolved'>) => void
   resolveFraud: (id: string) => void
   notify: (n: Omit<Notification, 'id' | 'at' | 'read'>) => void
   markNotificationsRead: () => void
@@ -207,12 +207,11 @@ const initial = () => ({
   supportTickets: [] as SupportTicket[],
   treatments: [] as Treatment[],
   reports: [] as VigilanceReport[],
-  fraud: [] as FraudEvent[],
+  resolvedFraud: [] as string[],
   notifications: [
     { id: 'n-welcome', at: now(), title: 'Bienvenue sur PHARMA CI 👋', body: 'Envoyez une ordonnance, trouvez une pharmacie de garde ou recherchez un médicament.', read: false, tone: 'info' as const },
   ],
   audit: [] as AuditEntry[],
-  duplicateAttempts: 0,
 })
 
 export const useStore = create<State>()(
@@ -261,13 +260,6 @@ export const useStore = create<State>()(
         registerPrescription: ({ fingerprint, fileNames, previews, lines }) => {
           const existing = get().prescriptions.find((p) => p.fingerprint === fingerprint)
           if (existing) {
-            set((s) => ({ duplicateAttempts: s.duplicateAttempts + 1 }))
-            get().addFraud({
-              kind: 'doublon_ordonnance',
-              severity: existing.locked ? 'elevee' : 'moyenne',
-              description: `Nouvel envoi d'une ordonnance déjà enregistrée (${existing.id}, statut « ${PRESCRIPTION_LABEL[existing.status]} »).`,
-              ref: existing.id,
-            })
             patchPrescription(existing.id, (p) => ({ history: [...p.history, { at: now(), event: 'Tentative de nouvel envoi détectée et bloquée' }] }))
             return { ok: false, existing }
           }
@@ -319,9 +311,11 @@ export const useStore = create<State>()(
 
         declarePayment: async (missionId, reference) => {
           const m = get().missions.find((x) => x.id === missionId)
-          if (!m || m.status !== 'attente_paiement' || !m.token) return { ok: false, error: 'Mission introuvable' }
-          const payment = { ...(m.payment ?? { amount: m.estimate.total }), reference: reference.trim(), declaredAt: now(), refusedNote: undefined }
-          const next: Mission = { ...m, payment, timeline: [...m.timeline, { at: now(), status: 'info', label: `Paiement Wave déclaré (réf. ${reference.trim()}) — vérification par PHARMA CI` }] }
+          if (!m || (m.status !== 'attente_paiement' && m.status !== 'ecart_prix') || !m.token) return { ok: false, error: 'Mission introuvable' }
+          const extra = m.status === 'ecart_prix'
+          const declared = { ...duePayment(m), reference: reference.trim(), declaredAt: now(), refusedNote: undefined }
+          const payment = extra ? { amount: m.estimate.total, ...m.payment, complement: declared } : declared
+          const next: Mission = { ...m, payment, timeline: [...m.timeline, { at: now(), status: 'info', label: `${extra ? 'Paiement Wave de la différence' : 'Paiement Wave'} déclaré (réf. ${reference.trim()}) — vérification par PHARMA CI` }] }
           const res = await updateMission(next, { token: m.token })
           if (!res.ok) return { ok: false, error: res.error }
           set((s) => ({ missions: s.missions.map((x) => (x.id === missionId ? { ...next, rev: res.rev, syncPending: false } : x)) }))
@@ -352,25 +346,13 @@ export const useStore = create<State>()(
             status: 'en_pharmacie', pharmacyId, agentPosition: ph?.position ?? x.agentPosition,
             timeline: step(x, 'en_pharmacie', `Agent arrivé à ${ph?.name ?? 'la pharmacie'} — présentation de l'ordonnance`),
           }))
-          const m = get().missions.find((x) => x.id === missionId)
-          if (m && ph && m.agentId) {
-            // Contrôle de cohérence : la pharmacie choisie doit être raisonnablement proche du patient.
-            if (distanceKm(ph.position, m.deliveryPosition) > 30)
-              get().addFraud({ kind: 'localisation_incoherente', severity: 'moyenne', description: `Pharmacie à plus de 30 km du lieu de livraison (mission ${missionId}).`, ref: missionId })
-          }
         },
 
         submitInvoice: (missionId, invoice) => {
           const m = get().missions.find((x) => x.id === missionId)
           if (!m) return
           const partial = invoice.lines.some((l) => !l.obtained)
-          const gap = invoice.amount - m.estimate.medications
-          const over = gap > 0
-          if (m.estimate.medications > 0 && gap / m.estimate.medications > FRAUD_PRICE_GAP)
-            get().addFraud({
-              kind: 'ecart_facture', severity: gap / m.estimate.medications > 0.6 ? 'elevee' : 'moyenne',
-              description: `Facture ${invoice.pharmacyName} supérieure de ${Math.round((gap / m.estimate.medications) * 100)} % à l'estimation (mission ${missionId}).`, ref: missionId,
-            })
+          const over = invoice.amount > m.estimate.medications
           patchMission(missionId, (x) => ({
             invoice, partial,
             status: over ? 'ecart_prix' : 'achat_effectue',
@@ -381,7 +363,7 @@ export const useStore = create<State>()(
           get().logAccess('Agent', 'Dépôt facture pharmacie', missionId)
           get().notify(
             over
-              ? { title: '⚠️ Montant supérieur à l\'estimation', body: 'Le montant réel de la pharmacie est supérieur à l\'estimation. Acceptez ou refusez.', link: `/missions/${missionId}`, tone: 'warning' }
+              ? { title: '⚠️ Montant supérieur à l\'estimation', body: 'Le montant réel de la pharmacie est supérieur à l\'estimation. Payez la différence ou refusez.', link: `/missions/${missionId}`, tone: 'warning' }
               : { title: 'Achat effectué 🧾', body: 'Vos médicaments ont été achetés. La facture originale vous sera remise.', link: `/missions/${missionId}`, tone: 'success' },
           )
         },
@@ -409,14 +391,9 @@ export const useStore = create<State>()(
           if (!m.remote) get().notify({ title: 'Médicament trouvé ✅', body: label, link: `/missions/${missionId}`, tone: 'success' })
         },
 
-        decidePrice: (missionId, decision) => {
-          const m = get().missions.find((x) => x.id === missionId)
-          if (!m) return
-          if (decision === 'refuse') {
-            patchMission(missionId, (x) => ({ priceDecision: 'refuse', timeline: step(x, 'info', 'Le patient a refusé le montant réel') }))
-            return get().cancelMission(missionId, 'Montant réel refusé par le patient')
-          }
-          patchMission(missionId, (x) => ({ priceDecision: 'accepte', status: 'achat_effectue', timeline: step(x, 'achat_effectue', 'Montant réel accepté par le patient') }))
+        refusePrice: (missionId) => {
+          patchMission(missionId, (x) => ({ priceDecision: 'refuse', timeline: step(x, 'info', 'Le patient a refusé le montant réel') }))
+          get().cancelMission(missionId, 'Montant réel refusé par le patient')
         },
 
         startDelivery: (missionId) => {
@@ -705,13 +682,12 @@ export const useStore = create<State>()(
           set((s) => ({ treatments: s.treatments.map((t) => (t.id === id ? { ...t, takenLog: t.takenLog.includes(slot) ? t.takenLog.filter((x) => x !== slot) : [...t.takenLog, slot] } : t)) })),
 
         addReport: (r) => {
-          const report: VigilanceReport = { ...r, id: `SIG-${randomCode(6)}`, createdAt: now(), status: r.kind === 'pharmacovigilance' && r.severity === 'grave' ? 'transmis_airp' : 'recu' }
+          const report: VigilanceReport = { ...r, id: `SIG-${randomCode(6)}`, createdAt: now() }
           set((s) => ({ reports: [report, ...s.reports] }))
           return report
         },
 
-        addFraud: (f) => set((s) => ({ fraud: [{ ...f, id: uid('fr-'), at: now(), resolved: false }, ...s.fraud] })),
-        resolveFraud: (id) => set((s) => ({ fraud: s.fraud.map((f) => (f.id === id ? { ...f, resolved: true } : f)) })),
+        resolveFraud: (id) => set((s) => ({ resolvedFraud: [...s.resolvedFraud, id] })),
         notify: (n) => set((s) => ({ notifications: [{ ...n, id: uid('n-'), at: now(), read: false }, ...s.notifications].slice(0, 50) })),
         markNotificationsRead: () => set((s) => ({ notifications: s.notifications.map((n) => ({ ...n, read: true })) })),
         resetDemo: () => set(initial()),

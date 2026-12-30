@@ -17,6 +17,7 @@ Patient → PHARMA CI → Agent → Pharmacie → Agent → Patient
 npm install
 npm run dev      # http://localhost:5173
 npm run build    # build de production dans dist/
+npm test         # montants, remboursements, anti-fraude et service Cloudflare
 ```
 
 **En ligne** : https://www.pharma-ci.org (nom de domaine LWS, fichier `public/CNAME` ; publiée par `.github/workflows/deploy-pages.yml`
@@ -25,7 +26,7 @@ npm run build    # build de production dans dist/
 **Application mobile** : le site est installable sur téléphone et fonctionne hors connexion. Publication sur le
 Google Play Store : voir [docs/PLAY_STORE.md](docs/PLAY_STORE.md).
 
-L'application contient trois interfaces (sélecteur en haut à droite) :
+L'application contient trois interfaces :
 
 | Interface | URL | Rôle |
 |---|---|---|
@@ -33,11 +34,10 @@ L'application contient trois interfaces (sélecteur en haut à droite) :
 | Agent | `/agent` | Missions d'achat et de livraison |
 | Admin | `/admin` | Command Center, anti-fraude, données, sécurité |
 
-> 💡 **Démo du parcours complet** : ouvrez l'app Patient et l'app Agent dans deux onglets.
-> Envoyez une ordonnance → confirmez → payez la mission → un agent est affecté automatiquement →
-> dans l'onglet Agent, choisissez la pharmacie, saisissez la facture, démarrez la livraison →
-> l'agent se déplace sur la carte du patient → saisissez le code OTP affiché chez le patient.
-> Les onglets se synchronisent en temps réel.
+**Parcours d'une commande** : ordonnance envoyée et vérifiée → paiement Wave → l'administration confirme le paiement
+(Admin → Paiements Wave) → un agent accepte la mission, achète et dépose la facture → si la facture dépasse l'estimation,
+le patient paie la différence (confirmée aussi par l'administration) ou refuse → livraison validée par le code OTP du patient.
+Les téléphones interrogent le service toutes les 8 secondes ; les notifications n'arrivent que si l'application est ouverte.
 
 ## Modules (document de cadrage)
 
@@ -51,7 +51,7 @@ L'application contient trois interfaces (sélecteur en haut à droite) :
 | 8 | PHARMA CMU | `/cmu` |
 | 9–12 | PHARMA ORDONNANCE, estimation, anti-duplication (SHA-256), verrouillage | `/ordonnance`, `/ordonnances` |
 | 13 | Statuts d'ordonnance | `/ordonnances` |
-| 14–15 | Paiement de la mission, affectation automatique d'un agent | `/ordonnances/:id` |
+| 14–15 | Paiement Wave de la mission, acceptation par un agent | `/ordonnances/:id` |
 | 16–21 | Application Agent, facture, preuves, indisponibilité, écart de prix | `/agent` |
 | 22–23 | Suivi de livraison en temps réel, code OTP | `/missions/:id` |
 | 24 | Historique | `/historique` |
@@ -86,7 +86,16 @@ src/
   lib/                     horaires & garde, géolocalisation, tarification, affectation, empreintes
   components/              layouts, kit UI, carte Leaflet
   pages/patient|agent|admin
+services/ordonnance-ia/    service Cloudflare (Worker + base D1) : comptes, missions, paiements, support, avis, lecture IA
+scripts/sync-pharmacies/   synchronisation quotidienne des données publiques
 ```
+
+**Où sont les données** : comptes, commandes (avec photos de l'ordonnance), agents, paiements, signalements et avis sur les
+pharmacies sont dans la base D1 du service. Les ordonnances pas encore commandées, le dossier familial, les traitements et
+les avis sur les médicaments restent dans le `localStorage` du téléphone.
+
+**Mise à jour du service** : le site se publie tout seul, mais `worker.js` doit être recollé à la main chez Cloudflare,
+**avant** de publier le site quand les deux changent (voir [services/ordonnance-ia/README.md](services/ordonnance-ia/README.md)).
 
 ## 📦 Origine des données — aucune donnée fictive
 
@@ -101,12 +110,12 @@ src/
 | Numéros d'urgence | numéros nationaux (SAMU 185, pompiers 180, police 170/110/111) | `src/data/health.ts` |
 
 Ce qui n'a **pas** de source réelle reste **vide** (avec un message explicatif) plutôt que d'être inventé :
-alertes médicaments (à brancher sur l'AIRP), assureurs partenaires, base des numéros de lot, informations de notice
-(indications, effets indésirables…), populations par commune (calcul de couverture). Les agents fournis sont des
-**comptes de test** permettant d'essayer le parcours de mission.
+base des numéros de lot, informations de notice (indications, effets indésirables…), populations par commune (calcul de
+couverture). Les assureurs partenaires et les comptes des agents sont créés par l'administration.
 
-À prévoir avant une mise en service : paiement réel (simulé ici), backend sécurisé pour les données de santé
-(aujourd'hui dans le `localStorage`), conformité avec l'Autorité de protection des données (autoritedeprotection.ci).
+Limites actuelles : paiements vérifiés et remboursements envoyés à la main dans Wave Business ; signalements d'effets
+indésirables reçus dans Admin → Support, à déclarer à l'AIRP par l'administration ; conformité avec l'Autorité de
+protection des données (autoritedeprotection.ci) à vérifier.
 
 ## 🔄 Synchronisation avec pharmacies-de-garde.ci
 

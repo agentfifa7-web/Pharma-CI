@@ -327,7 +327,7 @@ export async function listPendingPayments(adminCode: string): Promise<{ missions
   }
 }
 
-export async function decidePayment(adminCode: string, missionId: string, decision: 'recu' | 'introuvable', note?: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function decidePayment(adminCode: string, missionId: string, decision: 'recu' | 'introuvable' | 'rembourse', note?: string): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     const { status, body } = await call(`/missions/${encodeURIComponent(missionId)}/paiement`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Admin-Code': adminCode }, body: JSON.stringify({ decision, note }),

@@ -4,6 +4,7 @@ import { Activity, Bike, CheckCircle2, Copy, FileText, LayoutDashboard, MapPin, 
 import { MISSION_LABEL, useStore } from '../../store/useStore'
 import { PHARMACIES } from '../../data/pharmacies'
 import { MISSION_TONE, missionAgent } from '../../data/statusUi'
+import { useFraud } from '../../lib/fraud'
 import { fcfa, relativeFr } from '../../lib/format'
 import MapView, { type MapMarker } from '../../components/MapView'
 import { Badge, PageHeader, Stat, cx } from '../../components/ui'
@@ -39,8 +40,8 @@ export default function AdminDashboard() {
   const missions = useStore((s) => s.missions)
   const prescriptions = useStore((s) => s.prescriptions)
   const agents = useStore((s) => s.agents)
-  const fraud = useStore((s) => s.fraud)
-  const duplicateAttempts = useStore((s) => s.duplicateAttempts)
+  const fraud = useFraud()
+  const duplicates = fraud.filter((f) => f.kind === 'doublon_ordonnance').length
 
   const k = useMemo(() => {
     const active = missions.filter((m) => m.status !== 'livree' && m.status !== 'annulee')
@@ -81,7 +82,7 @@ export default function AdminDashboard() {
         <Stat label="Pharmacies référencées" value={PHARMACIES.length} icon={<MapPin size={20} />} tone="slate" />
         <Stat label="Alertes fraude" value={k.openFraud} hint="non résolues" icon={<ShieldAlert size={20} />} tone={k.openFraud ? 'red' : 'slate'} />
         <Stat label="CA service" value={<span className="text-xl">{fcfa(k.revenue)}</span>} hint="service + livraison (livrées)" icon={<Wallet size={20} />} />
-        <Stat label="Doublons bloqués" value={duplicateAttempts} hint="ordonnances déjà enregistrées" icon={<Copy size={20} />} tone={duplicateAttempts ? 'red' : 'slate'} />
+        <Stat label="Ordonnances en double" value={duplicates} hint="commandées plusieurs fois" icon={<Copy size={20} />} tone={duplicates ? 'red' : 'slate'} />
       </div>
 
       <div className="mb-5 grid gap-5 lg:grid-cols-[1.4fr_1fr]">

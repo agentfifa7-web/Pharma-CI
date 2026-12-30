@@ -40,7 +40,7 @@ Après la publication, la page « Envoyer une ordonnance » lit les ordonnances 
 ## Mettre à jour le service
 Quand `worker.js` change dans ce dépôt, il faut recoller le code chez Cloudflare (la clé, elle, est conservée) :
 **Workers & Pages** → `ordonnance-ia` → **Edit code** → tout effacer → coller le nouveau `worker.js` → **Deploy**.
-L'adresse du service affiche alors le numéro de version (`"version":15`).
+L'adresse du service affiche alors le numéro de version (`"version":19`).
 
 ## Missions partagées entre patients et agents (base de données)
 Sans cette base, une mission n'existe que sur le téléphone du patient : l'agent ne la reçoit pas sur son propre
@@ -197,3 +197,14 @@ Admin → Comptes :
 - Après un effacement (ce bouton ou « Tout effacer » avec la case cochée), le service publie la date d'effacement : chaque
   téléphone (patient, agent, admin) retire ses copies des missions dans la minute, et les ordonnances liées redeviennent utilisables.
   Une mission que le service ne connaît plus (réponse 404) disparaît aussi du téléphone du patient.
+
+## Facture plus chère que l'estimation et remboursements (version 19)
+**À coller chez Cloudflare avant de publier le site** : sans cette version, la référence du second paiement est perdue.
+
+- **Différence de prix** : quand la facture dépasse l'estimation, l'agent ne peut pas livrer. Le patient paie la différence
+  par Wave et donne la référence, ou refuse (la mission est annulée). Le paiement apparaît dans Admin → Paiements Wave
+  (« Différence de prix ») ; **Paiement reçu** autorise la livraison.
+- **Remboursements** (Admin → Missions) : tout ce que le patient a payé si la mission est annulée, médicaments compris ;
+  le trop-perçu si la facture est inférieure à l'estimation. Renvoyer l'argent depuis Wave, puis **Marquer remboursé**.
+- **Protections** : le patient peut seulement annuler sa mission, et seulement avant l'achat ; il ne peut plus la remettre en
+  « payée » après l'avoir annulée. Une facture déposée ne peut plus être modifiée.

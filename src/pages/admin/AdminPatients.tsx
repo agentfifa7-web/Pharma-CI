@@ -8,6 +8,7 @@ import { normalizeCiPhone } from '../../lib/phone'
 import { dateFr, dateTimeFr, fcfa, relativeFr } from '../../lib/format'
 import { Badge, Button, Chips, EmptyState, Input, Notice, PageHeader, Stat, cx } from '../../components/ui'
 import ServiceAccess from '../../components/ServiceAccess'
+import { paidAmount } from '../../lib/pricing'
 import type { Mission } from '../../types'
 import { DataTable, Td } from './adminKit'
 
@@ -29,7 +30,7 @@ const isActive = (m: Mission) => m.status !== 'livree' && m.status !== 'annulee'
 
 /** Montant payé par le patient pour une mission (paiement Wave confirmé, sinon commande livrée). */
 const paidOf = (m: Mission) =>
-  m.payment?.confirmedAt ? m.payment.amount : m.status === 'livree' ? (m.invoice?.amount ?? m.estimate.medications) + m.estimate.service + m.estimate.delivery : 0
+  m.payment?.confirmedAt ? paidAmount(m) : m.status === 'livree' ? (m.invoice?.amount ?? m.estimate.medications) + m.estimate.service + m.estimate.delivery : 0
 
 /** Patients : comptes patients + toutes les personnes qui ont passé commande, avec leurs commandes et dépenses. */
 export default function AdminPatients() {

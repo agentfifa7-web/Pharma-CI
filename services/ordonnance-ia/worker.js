@@ -27,7 +27,7 @@
  */
 
 const DEFAULT_ORIGINS = ['https://www.pharma-ci.org', 'https://pharma-ci.org', 'https://agentfifa7-web.github.io', 'http://localhost:5173', 'http://localhost:4173']
-const VERSION = 18
+const VERSION = 19
 const MAX_FILES = 6
 const MAX_BYTES = 12 * 1024 * 1024 // total des fichiers (base64 décodé)
 const MIME_OK = /^(image\/(jpeg|png|webp|heic|heif)|application\/pdf)$/
@@ -213,7 +213,7 @@ export default {
           info.base = {
             missions: await count('SELECT COUNT(*) AS n FROM missions'),
             missionsEnAttente: await count("SELECT COUNT(*) AS n FROM missions WHERE status = 'payee'"),
-            paiementsAVerifier: await count("SELECT COUNT(*) AS n FROM missions WHERE status = 'attente_paiement'"),
+            paiementsAVerifier: await count("SELECT COUNT(*) AS n FROM missions WHERE status = 'attente_paiement' OR (status = 'ecart_prix' AND json_extract(data, '$.payment.complement.reference') IS NOT NULL)"),
             agents: await count('SELECT COUNT(*) AS n FROM agents'),
             codesPersonnels: await count('SELECT COUNT(*) AS n FROM codes WHERE active = 1'),
             assureurs: await count('SELECT COUNT(*) AS n FROM partners'),
@@ -600,6 +600,12 @@ async function handleCodes(request, env, url, json) {
 /* Champs d'une mission qui appartiennent au patient : un agent ne peut pas les modifier. */
 const PATIENT_FIELDS = ['ownerId', 'prescriptionId', 'profileId', 'patientName', 'patientPhone', 'deliveryAddress', 'deliveryPosition', 'createdAt', 'estimate', 'paymentMethod', 'payment', 'prescription', 'rating', 'priceDecision']
 
+const PATIENT_CAN_CANCEL = ['attente_paiement', 'payee', 'agent_affecte', 'en_pharmacie', 'ecart_prix']
+const BOUGHT = ['achat_effectue', 'en_route', 'livree']
+
+/** Différence entre la facture de la pharmacie et l'estimation des médicaments déjà payée. */
+const priceGap = (m) => Math.round((Number(m.invoice?.amount) || 0) - (Number(m.estimate?.medications) || 0))
+
 /**
  * Mission vue par un agent avec un code personnel qui ne l'a pas encore acceptée : sans nom, téléphone,
  * adresse ni ordonnance du patient (position arrondie à environ 1 km pour juger de la distance).
@@ -696,14 +702,20 @@ async function handleMissions(request, env, url, json) {
     if (!m || m.id !== id) return json({ error: 'Mission invalide' }, 400)
     if (body.baseRev !== row.rev) return json({ error: 'La mission a été modifiée entre-temps', mission: reply(row) }, 409)
     if (isPatient) {
-      // Le patient ne peut pas se déclarer payé : seule l'administration confirme le paiement (route /paiement).
-      if (row.status === 'attente_paiement' && m.status !== 'attente_paiement' && m.status !== 'annulee') {
+      // Le patient peut seulement annuler, avant l'achat : seule l'administration confirme un paiement (route /paiement).
+      if (m.status !== row.status && !(m.status === 'annulee' && PATIENT_CAN_CANCEL.includes(row.status))) {
         return json({ error: "Le paiement n'a pas encore été confirmé par PHARMA CI", mission: reply(row) }, 403)
       }
+      const complementRef = text(m.payment?.complement?.reference, 60)
       const reference = typeof m.payment?.reference === 'string' ? m.payment.reference.trim().slice(0, 60) : stored.payment?.reference
       m.payment = { ...stored.payment, reference, declaredAt: reference && reference !== stored.payment?.reference ? new Date().toISOString() : stored.payment?.declaredAt }
       if (reference !== stored.payment?.reference) delete m.payment.refusedNote
+      // Facture supérieure à l'estimation : le patient paie la différence et donne la référence de ce second paiement.
+      if (row.status === 'ecart_prix' && complementRef && complementRef !== stored.payment?.complement?.reference) {
+        m.payment.complement = { amount: priceGap(stored), reference: complementRef, declaredAt: new Date().toISOString() }
+      }
       m.estimate = stored.estimate
+      m.invoice = stored.invoice
       if (stored.ownerId) m.ownerId = stored.ownerId
       else delete m.ownerId
     } else {
@@ -716,6 +728,11 @@ async function handleMissions(request, env, url, json) {
       for (const k of PATIENT_FIELDS) if (stored[k] !== undefined) kept[k] = stored[k]
       const { masked: _m, ...rest } = m
       m = { ...rest, ...kept }
+      // Une facture supérieure à l'estimation attend le paiement de la différence ; une facture déposée ne change plus.
+      if (row.status === 'ecart_prix' || BOUGHT.includes(row.status)) m.invoice = stored.invoice
+      if (BOUGHT.includes(m.status) && (row.status === 'ecart_prix' || (!BOUGHT.includes(row.status) && priceGap(m) > 0))) {
+        return json({ error: "Le patient n'a pas encore payé la différence entre la facture et l'estimation", mission: reply(row) }, 403)
+      }
       // Seul le code donné par le patient permet à un agent de déclarer la mission livrée.
       if (m.status === 'livree' && row.status !== 'livree' && String(body.otp ?? '').trim() !== row.otp) {
         return json({ error: 'Code de livraison incorrect' }, 403)
@@ -951,9 +968,11 @@ async function handleSupport(request, env, url, json) {
  *
  *  GET  /payment                    coordonnées Wave du marchand (QR code, lien, nom) : lecture publique
  *  PUT  /payment                    { payment } modifie ces coordonnées (code ADMIN_CODE)
- *  GET  /payments-pending           missions en attente de paiement, avec la référence donnée par le client (ADMIN_CODE)
- *  PUT  /missions/:id/paiement      { decision: 'recu' | 'introuvable', note? } (ADMIN_CODE)
- *        « recu » : la mission passe « payée » et part chez les agents ; « introuvable » : le client est prévenu.
+ *  GET  /payments-pending           missions en attente de paiement, avec la référence donnée par le client (ADMIN_CODE),
+ *                                   et différences de prix (facture > estimation) déclarées payées
+ *  PUT  /missions/:id/paiement      { decision: 'recu' | 'introuvable' | 'rembourse', note? } (ADMIN_CODE)
+ *        « recu » : la mission passe « payée » et part chez les agents (différence de prix : l'agent peut livrer) ;
+ *        « introuvable » : le client est prévenu ; « rembourse » : mission annulée ou livrée, client remboursé.
  *
  * Le client paie avec le QR code Wave du marchand, puis saisit la référence de sa transaction ; l'administratrice la
  * retrouve dans Wave Business et confirme. Aucune mission n'est proposée aux agents avant cette confirmation.
@@ -988,7 +1007,7 @@ async function handlePayment(request, env, url, json) {
   }
 
   if (url.pathname === '/payments-pending' && request.method === 'GET') {
-    const { results } = await env.DB.prepare("SELECT rev, status, data FROM missions WHERE status = 'attente_paiement' ORDER BY created_at DESC LIMIT 200").all()
+    const { results } = await env.DB.prepare("SELECT rev, status, data FROM missions WHERE status = 'attente_paiement' OR (status = 'ecart_prix' AND json_extract(data, '$.payment.complement.reference') IS NOT NULL) ORDER BY created_at DESC LIMIT 200").all()
     return json({ missions: results.map((r) => view(r, false)) })
   }
 
@@ -997,19 +1016,30 @@ async function handlePayment(request, env, url, json) {
   const body = await request.json().catch(() => null)
   const row = await env.DB.prepare('SELECT rev, status, data FROM missions WHERE id = ?').bind(id).first()
   if (!row) return json({ error: 'Mission introuvable' }, 404)
-  if (row.status !== 'attente_paiement') return json({ error: "Cette mission n'attend pas de paiement" }, 409)
   const m = JSON.parse(row.data)
+  const refund = body?.decision === 'rembourse'
+  const complement = row.status === 'ecart_prix' ? m.payment?.complement : undefined
+  if (refund ? !['annulee', 'livree'].includes(row.status) || m.payment?.refundedAt : row.status !== 'attente_paiement' && !complement) {
+    return json({ error: refund ? 'Cette mission ne peut pas être remboursée (en cours ou déjà remboursée)' : "Cette mission n'attend pas de paiement" }, 409)
+  }
   const at = new Date().toISOString()
   let status = row.status
-  if (body?.decision === 'recu') {
-    status = 'payee'
-    m.status = 'payee'
-    m.payment = { ...m.payment, confirmedAt: at }
-    delete m.payment.refusedNote
-    m.timeline = [...(m.timeline ?? []), { at, status: 'payee', label: `Paiement Wave reçu et vérifié par PHARMA CI (${m.payment.amount ?? '—'} FCFA) — mission envoyée aux agents` }]
+  if (refund) {
+    m.payment = { ...m.payment, refundedAt: at }
+    m.timeline = [...(m.timeline ?? []), { at, status: 'info', label: 'Remboursement effectué par PHARMA CI' }]
+  } else if (body?.decision === 'recu') {
+    status = complement ? 'achat_effectue' : 'payee'
+    m.status = status
+    const paid = { ...(complement ?? m.payment), confirmedAt: at }
+    delete paid.refusedNote
+    m.payment = complement ? { ...m.payment, complement: paid } : paid
+    if (complement) m.priceDecision = 'accepte'
+    m.timeline = [...(m.timeline ?? []), { at, status, label: complement
+      ? `Différence de ${paid.amount} FCFA reçue et vérifiée par PHARMA CI — livraison possible`
+      : `Paiement Wave reçu et vérifié par PHARMA CI (${paid.amount ?? '—'} FCFA) — mission envoyée aux agents` }]
   } else if (body?.decision === 'introuvable') {
     const note = text(body.note, 300) || 'Paiement introuvable dans Wave. Vérifiez la référence de votre transaction ou contactez le support.'
-    m.payment = { ...m.payment, refusedNote: note }
+    m.payment = complement ? { ...m.payment, complement: { ...complement, refusedNote: note } } : { ...m.payment, refusedNote: note }
     m.timeline = [...(m.timeline ?? []), { at, status: 'info', label: `Paiement non trouvé : ${note}` }]
   } else return json({ error: 'Décision invalide' }, 400)
   const res = await env.DB.prepare('UPDATE missions SET rev = rev + 1, status = ?, data = ?, updated_at = ? WHERE id = ? AND rev = ?')

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { CheckCircle2, ShieldAlert } from 'lucide-react'
 import { useStore } from '../../store/useStore'
+import { useFraud } from '../../lib/fraud'
 import { dateTimeFr } from '../../lib/format'
 import { Badge, Button, Chips, PageHeader, Stat, cx } from '../../components/ui'
 import type { FraudEvent } from '../../types'
@@ -21,7 +22,7 @@ const KIND_LABEL: Record<FraudEvent['kind'], string> = {
 }
 
 const RULES: { label: string; detail: string; active: boolean }[] = [
-  { label: 'Doublons d\'ordonnance', detail: 'Empreinte SHA-256 identique à une ordonnance déjà enregistrée → envoi bloqué.', active: true },
+  { label: 'Doublons d\'ordonnance', detail: 'Même photo renvoyée sur un téléphone → envoi bloqué ; même photo commandée depuis un autre téléphone → alerte.', active: true },
   { label: 'Double utilisation d\'ordonnance', detail: 'Ordonnance verrouillée dès le paiement : aucune seconde mission possible.', active: true },
   { label: 'Fausses factures', detail: 'Contrôle de cohérence facture / ordonnance / prix de référence (OCR + revue).', active: false },
   { label: 'Manipulation des prix', detail: 'Facture supérieure de plus de 30 % à l\'estimation → alerte automatique.', active: true },
@@ -35,9 +36,8 @@ const RULES: { label: string; detail: string; active: boolean }[] = [
 type Filter = 'ouvertes' | 'resolues' | 'toutes'
 
 export default function AdminFraud() {
-  const fraud = useStore((s) => s.fraud)
+  const fraud = useFraud()
   const resolve = useStore((s) => s.resolveFraud)
-  const duplicateAttempts = useStore((s) => s.duplicateAttempts)
   const [filter, setFilter] = useState<Filter>('ouvertes')
 
   const list = useMemo(
@@ -54,7 +54,7 @@ export default function AdminFraud() {
         <Stat label="Alertes ouvertes" value={open.length} tone={open.length ? 'red' : 'slate'} icon={<ShieldAlert size={20} />} />
         <Stat label="Sévérité élevée" value={open.filter((f) => f.severity === 'elevee').length} tone="red" />
         <Stat label="Résolues" value={fraud.length - open.length} icon={<CheckCircle2 size={20} />} />
-        <Stat label="Doublons bloqués" value={duplicateAttempts} tone="slate" />
+        <Stat label="Ordonnances en double" value={fraud.filter((f) => f.kind === 'doublon_ordonnance').length} tone="slate" />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[1fr_360px]">
@@ -68,8 +68,7 @@ export default function AdminFraud() {
           </div>
           {list.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-slate-300 bg-white/60 py-10 text-center text-sm text-slate-500">
-              ✅ Aucune alerte dans cette catégorie.<br />
-              <span className="text-xs">Astuce démo : renvoyez la même photo d'ordonnance depuis l'app Patient pour déclencher un doublon.</span>
+              ✅ Aucune alerte dans cette catégorie.
             </p>
           ) : (
             <ul className="space-y-2">
@@ -100,13 +99,13 @@ export default function AdminFraud() {
               <li key={r.label} className="py-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-sm font-semibold">{r.label}</p>
-                  {r.active ? <Badge tone="green">● actif (démo)</Badge> : <Badge tone="slate">○ prévu</Badge>}
+                  {r.active ? <Badge tone="green">● actif</Badge> : <Badge tone="slate">○ prévu</Badge>}
                 </div>
                 <p className="mt-0.5 text-xs text-slate-500">{r.detail}</p>
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-slate-400">Les règles « prévues » nécessitent le backend (historique multi-utilisateurs, appareils, paiements).</p>
+          <p className="mt-2 text-xs text-slate-400">Contrôles faits sur les missions de tous les téléphones (en cours et 7 derniers jours). Une alerte marquée résolue l'est sur cet appareil.</p>
         </Panel>
       </div>
     </div>

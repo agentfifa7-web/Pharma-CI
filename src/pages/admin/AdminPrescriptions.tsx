@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from 'react'
 import { ChevronDown, Copy, FileText, Fingerprint, Lock, LockOpen } from 'lucide-react'
 import { PRESCRIPTION_LABEL, useStore } from '../../store/useStore'
 import { PRESCRIPTION_TONE } from '../../data/statusUi'
+import { useFraud } from '../../lib/fraud'
 import { dateTimeFr } from '../../lib/format'
 import { Badge, Card, PageHeader, Stat, cx } from '../../components/ui'
 import { DataTable, Td } from './adminKit'
@@ -10,7 +11,7 @@ import { Link } from 'react-router-dom'
 export default function AdminPrescriptions() {
   const prescriptions = useStore((s) => s.prescriptions)
   const profiles = useStore((s) => s.profiles)
-  const duplicateAttempts = useStore((s) => s.duplicateAttempts)
+  const duplicates = useFraud().filter((f) => f.kind === 'doublon_ordonnance').length
   const [open, setOpen] = useState<string | null>(null)
 
   const locked = useMemo(() => prescriptions.filter((p) => p.locked).length, [prescriptions])
@@ -22,7 +23,7 @@ export default function AdminPrescriptions() {
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Ordonnances" value={prescriptions.length} icon={<FileText size={20} />} />
         <Stat label="Verrouillées" value={locked} hint="mission en cours ou exécutée" icon={<Lock size={20} />} tone="accent" />
-        <Stat label="Doublons bloqués" value={duplicateAttempts} hint="tentatives de réutilisation" icon={<Copy size={20} />} tone={duplicateAttempts ? 'red' : 'slate'} />
+        <Stat label="Ordonnances en double" value={duplicates} hint="commandées plusieurs fois" icon={<Copy size={20} />} tone={duplicates ? 'red' : 'slate'} />
         <Stat label="Avec mission" value={prescriptions.filter((p) => p.missionId).length} icon={<Fingerprint size={20} />} tone="slate" />
       </div>
 
@@ -31,7 +32,7 @@ export default function AdminPrescriptions() {
           <p className="mb-1 flex items-center gap-2 font-bold"><Fingerprint size={18} className="text-brand-600" />Anti-duplication</p>
           <p className="text-sm text-slate-600">
             Chaque ordonnance reçoit une <strong>empreinte numérique SHA-256</strong> calculée sur le(s) fichier(s) envoyé(s) (indépendante de l'ordre des pages).
-            Un nouvel envoi d'un document identique est automatiquement <strong>bloqué</strong>, comptabilisé et signalé à l'anti-fraude.
+            Un nouvel envoi d'un document identique est automatiquement <strong>bloqué</strong> sur le même téléphone, et signalé à l'anti-fraude s'il est commandé depuis un autre.
           </p>
         </div>
         <div>
