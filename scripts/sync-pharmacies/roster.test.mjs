@@ -165,3 +165,28 @@ test('erreurs connues de l’annuaire : corrigées à chaque fusion, sans doublo
   assert.deepEqual(out.map((x) => [x.id, x.commune, !!x.garde]), [['pg-11049', 'Attécoubé', true], ['pg-10235', 'Attécoubé', false]])
   assert.ok(out[0].position.lng < -4.05 && out[0].positionApprox)
 })
+
+test('doublons de l’annuaire : une seule fiche, qui reçoit la garde', () => {
+  const p = (id, city, phone, garde) => ({ id, name: id, city, commune: city, phone, garde, position: { lat: 5.4, lng: -4 } })
+  const garde = { start: '2027-02-06T00:00:00.000Z', end: '2027-02-13T08:00:00.000Z' }
+  const out = mergeRoster({ pharmacies: [
+    p('pg-9782', 'Korhogo', '24 00 29 52', garde), p('pg-10774', 'Abidjan', '24 00 29 52'),
+    p('pg-g-ptt-abidjan', 'Abidjan', '+225 27 21 26 98 83', garde), p('pg-10349', 'Abidjan', '21 26 98 83'),
+    p('pg-g-seule-abidjan', 'Abidjan', '', garde), p('pg-9777', 'Korhogo', ''),
+  ] }, [], new Date('2027-02-07T12:00:00Z')).pharmacies
+  // pg-9777 sans sa jumelle : conservée, on ne perd jamais une pharmacie.
+  assert.deepEqual(out.map((x) => [x.id, !!x.garde]), [['pg-10774', true], ['pg-10349', true], ['pg-g-seule-abidjan', true], ['pg-9777', false]])
+  assert.equal(out[1].phone, '+225 27 21 26 98 83')
+})
+
+test('même numéro avant nom voisin : la garde ne va pas à une autre pharmacie de la ville', () => {
+  const city = { city: 'Yamoussoukro', commune: 'Yamoussoukro' }
+  const [w1, w2] = ['2026-12-05T08:00:00.000Z', '2026-12-12T08:00:00.000Z']
+  const roster = { weeks: [{ start: w1, end: w2, label: 'a' }, { start: w2, end: '2026-12-19T08:00:00.000Z', label: 'b' }], entries: [
+    { ...city, week: w1, name: 'DE YAMOUSSOUKRO', phones: ['2730640412'] },
+    { ...city, week: w2, name: 'LES MAGNOLIAS', phones: ['0768776069'] },
+  ] }
+  const out = mergeRoster({ pharmacies: [{ ...city, id: 'pg-9352', name: 'Pharmacie les Magnolias de Yamoussoukro', phone: '68 77 60 69', position: { lat: 6.81, lng: -5.25 } }, { ...city, id: 'pg-1', name: 'Pharmacie X', phone: '30 64 04 12', position: { lat: 6.8, lng: -5.2 } }] }, [roster], new Date('2026-12-13T12:00:00Z')).pharmacies
+  assert.equal(out.find((p) => p.id === 'pg-1').gardes[0].start, w1)
+  assert.equal(out.find((p) => p.id === 'pg-1').phone, '+225 27 30 64 04 12')
+})

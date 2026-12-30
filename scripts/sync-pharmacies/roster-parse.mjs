@@ -275,8 +275,58 @@ const FIXES = {
   'pg-10235': { commune: 'Attécoubé' }, // Abobodoumé : son adresse et l'UNPPCI disent Attécoubé
   // Mère de Grâces : placée à Cocody par une homonyme d'OpenStreetMap ; ici, centre de son quartier, Banco Nord.
   'pg-11049': { commune: 'Attécoubé', position: { lat: 5.34374, lng: -4.05411 }, positionApprox: true },
+  'pg-10877': { commune: 'Anyama' }, // Meydeba
+  'pg-10173': { commune: 'Cocody' }, // Sainte Cécile des Vallons
+  'pg-10592': { commune: 'Marcory' }, // Zone 3
+  'pg-10856': { commune: 'Cocody', phone: '+225 07 77 88 74 14' }, // Tera
+  'pg-9358': { phone: '+225 07 58 46 00 33' }, // 220 Logements, Yamoussoukro
 }
-const DUPLICATES = new Set(['pg-11048']) // même téléphone et même adresse que pg-10235
+
+/** Fiche en double → fiche conservée, celle dont la ville correspond à l'adresse (même téléphone, même lieu ; vérifié à la main). */
+const DUPLICATES = {
+  'pg-11048': 'pg-10235', // D'Abobodoumé
+  'pg-9798': 'pg-12835', // Bien-Être, San-Pédro
+  'pg-9797': 'pg-9524', // Nabenou, San-Pédro
+  'pg-9799': 'pg-9537', // Grand Marché, San-Pédro
+  'pg-9800': 'pg-9529', // Seweke, San-Pédro
+  'pg-11174': 'pg-11178', // Gare, Soubré
+  'pg-11069': 'pg-10261', // Deux Plateaux (longitude fausse)
+  'pg-10557': 'pg-10931', // Cité des Arts
+  'pg-10513': 'pg-10923', // Boulevard Y4
+  'pg-9589': 'pg-10922', // Gbagba, Bingerville
+  'pg-10919': 'pg-10144', // 220 Logements, Adjamé (placée à Abobo)
+  'pg-10226': 'pg-10877', // Meydeba, Anyama
+  'pg-9775': 'pg-10810', // Petit Marché du Dokui
+  'pg-9776': 'pg-10775', // Route Akéïkoi
+  'pg-9782': 'pg-10774', // Rahman
+  'pg-9777': 'pg-10758', // Miria
+  'pg-9516': 'pg-10729', // Cité CIE, Yopougon
+  'pg-10444': 'pg-10633', // Cité Policière
+  'pg-10481': 'pg-10208', // Koffi Kra
+  'pg-9594': 'pg-10472', // Eloma de Gonzag
+  'pg-9592': 'pg-10470', // Saint Gilbert
+  'osm-n3536036844': 'pg-10429', // Aniaman
+  'pg-9564': 'pg-10402', // Quartier Divo, Marcory
+}
+
+/** Fixe à 8 chiffres d’avant 2021 : le même numéro précédé de 27. */
+const fullNumber = (phone) => digits(phone).replace(/^\d{8}$/, '27$&')
+
+/** Retire les doublons ; la garde qu'ils portaient passe à la fiche conservée. */
+function mergeDuplicates(list) {
+  const byId = new Map(list.map((p) => [p.id, p]))
+  const keeper = (p) => {
+    if (DUPLICATES[p.id]) return byId.get(DUPLICATES[p.id])
+    // Fiche créée pour la liste de garde du jour, faute de nom identique, alors que l'annuaire a le même numéro dans la ville.
+    if (p.id.startsWith('pg-g-') && fullNumber(p.phone).length === 10) return list.find((o) => !o.id.startsWith('pg-g-') && !DUPLICATES[o.id] && o.city === p.city && fullNumber(o.phone) === fullNumber(p.phone))
+  }
+  return list.filter((p) => {
+    const kept = keeper(p)
+    if (kept && p.garde) kept.garde ??= p.garde
+    if (kept && digits(kept.phone).length < 10 && digits(p.phone).length >= 10) kept.phone = p.phone
+    return !kept
+  })
+}
 
 /**
  * Ajoute le tour de garde du mois aux pharmacies :
@@ -294,23 +344,24 @@ export function mergeRoster(data, rosters, now = new Date()) {
     entries.push(...r.entries)
   }
   const weekList = [...weeks.values()].sort((a, b) => a.start.localeCompare(b.start))
-  const pharmacies = data.pharmacies.filter((p) => !p.id.startsWith(ROSTER_ID) && !DUPLICATES.has(p.id)).map((p) => {
+  const pharmacies = mergeDuplicates(data.pharmacies.filter((p) => !p.id.startsWith(ROSTER_ID)).map((p) => {
     const { gardes: _drop, ...rest } = p
     return { ...rest, ...FIXES[p.id] }
-  })
+  }))
   const byPhone = new Map()
   for (const p of pharmacies) {
-    const raw = digits(p.phone)
-    // Fixe à 8 chiffres d’avant 2021 : le même numéro précédé de 27.
-    const d = raw.length === 8 ? `27${raw}` : raw
+    const d = fullNumber(p.phone)
     if (d.length === 10) byPhone.set(d, [...(byPhone.get(d) ?? []), p])
   }
   const used = new Set()
   let matchedPhone = 0
   let matchedName = 0
   const added = []
-  // Même numéro et même nom d'abord : une pharmacie au nom voisin ne doit pas prendre sa fiche.
-  const sure = (g) => g.phones.some((d) => byPhone.get(d)?.some((p) => sameText(p.city, g.city) && matchKey(p.name) === matchKey(g.name)))
+  // Même numéro et même nom d'abord, puis même numéro : une pharmacie au nom voisin ne doit pas prendre leur fiche.
+  const sure = (g) => {
+    const same = g.phones.flatMap((d) => byPhone.get(d) ?? []).filter((p) => sameText(p.city, g.city))
+    return same.some((p) => matchKey(p.name) === matchKey(g.name)) ? 2 : same.length ? 1 : 0
+  }
   const groups = groupRoster(entries).map((g) => [g, sure(g)]).sort((a, b) => b[1] - a[1]).map(([g]) => g)
   for (const g of groups) {
     const inPlace = (p) => sameText(p.city, g.city) && (g.city !== 'Abidjan' || sameText(p.commune, g.commune))
@@ -333,7 +384,10 @@ export function mergeRoster(data, rosters, now = new Date()) {
     if (match) {
       used.add(match.id)
       match.gardes = gardes
-      if (!digits(match.phone) && g.phones[0]) match.phone = fmtPhone(g.phones[0])
+      const old = digits(match.phone)
+      // Pas de numéro, ou ancien format à 8 chiffres : celui du document.
+      const phone = old ? old.length === 8 && g.phones.find((d) => d.endsWith(old)) : g.phones[0]
+      if (phone) match.phone = fmtPhone(phone)
       continue
     }
     const center = centerOf(g.city, g.commune) ?? { lat: 5.3364, lng: -4.0267 }
