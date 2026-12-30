@@ -214,3 +214,21 @@ export function isHealthNews({ title = '', excerpt = '', category = '' }) {
  */
 const TEMPLATE_HOURS = JSON.stringify([null, ['08:00', '20:00'], ['08:00', '20:00'], ['08:00', '20:00'], ['08:00', '20:00'], ['08:00', '20:00'], ['08:00', '12:00']])
 export const isTemplateHours = (hours) => !!hours && JSON.stringify(hours) === TEMPLATE_HOURS
+
+/**
+ * Annuaire source indisponible : liste de garde du jour + fiches déjà connues. Une pharmacie de garde déjà connue
+ * garde sa fiche (position, horaires, identifiant) au lieu d'être ajoutée en double.
+ */
+export function keepKnown(onGarde, previous) {
+  const known = previous.filter((p) => !/^(osm|pg-g)-/.test(p.id))
+  const used = new Set()
+  const out = onGarde.map((g) => {
+    const same = known.filter((p) => !used.has(p) && p.city === g.city && matchKey(p.name) === matchKey(g.name))
+    const p = same.find((c) => c.commune === g.commune) ?? (same.length === 1 || g.city !== 'Abidjan' ? same[0] : undefined)
+    if (!p) return g
+    used.add(p)
+    return { ...p, garde: g.garde, services: g.services, phone: g.phone || p.phone }
+  })
+  for (const p of known) if (!used.has(p)) out.push({ ...p, garde: undefined })
+  return out
+}

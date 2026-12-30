@@ -21,7 +21,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { fixCategory, isHealthNews, isPharmacyListing, isTemplateHours, matchKey, parseCmuList, parseDirectoryPage, parseGardePage, parseListingPage, parsePriceList } from './parse.mjs'
+import { fixCategory, isHealthNews, isPharmacyListing, isTemplateHours, keepKnown, matchKey, parseCmuList, parseDirectoryPage, parseGardePage, parseListingPage, parsePriceList } from './parse.mjs'
 import { buildMedications, CMU_URL, PRICE_URL } from './medications.mjs'
 import { centerOf, CITIES, ABIDJAN_COMMUNES, strip, titleCase } from './communes.mjs'
 
@@ -423,11 +423,10 @@ async function main() {
   }
 
   const previous = await readJson('pharmacies.json')
-  const pharmacies = buildPharmacies(garde, directory)
+  let pharmacies = buildPharmacies(garde, directory)
   // Sans annuaire frais, on conserve les fiches non-garde déjà connues (mise à jour de la garde uniquement).
   if (!directory.length && previous?.pharmacies) {
-    const ids = new Set(pharmacies.map((p) => p.id))
-    for (const p of previous.pharmacies) if (!ids.has(p.id) && !p.id.startsWith('pg-g-')) pharmacies.push({ ...p, garde: undefined })
+    pharmacies = keepKnown(pharmacies, previous.pharmacies)
   }
   await writeJson('pharmacies.json', {
     source: BASE, sourceLabel: 'Sources publiques', generatedAt: NOW, garde: garde.period,

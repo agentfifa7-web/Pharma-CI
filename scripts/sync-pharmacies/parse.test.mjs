@@ -116,3 +116,15 @@ test('horaires modèle de la source', () => {
   assert.ok(!isTemplateHours([null, ['07:30', '21:00'], ['07:30', '21:00'], ['07:30', '21:00'], ['07:30', '21:00'], ['07:30', '21:00'], ['08:00', '13:00']]))
   assert.ok(!isTemplateHours(undefined))
 })
+
+import { keepKnown } from './parse.mjs'
+
+test('annuaire indisponible : pas de doublon des pharmacies de garde déjà connues', () => {
+  const p = (id, name, commune, more) => ({ id, name, city: 'Abidjan', commune, phone: '', services: [], ...more })
+  const known = [p('pg-1', 'Pharmacie du Marché', 'Yopougon', { position: 'exacte' }), p('pg-2', 'Pharmacie du Marché', 'Adjamé', { garde: 'ancienne' }), p('osm-1', 'Pharmacie X', 'Abobo')]
+  const out = keepKnown([p('pg-g-marche', 'PHARMACIE DU MARCHE', 'Yopougon', { garde: 'semaine', phone: '07' }), p('pg-g-neuve', 'Pharmacie Neuve', 'Abobo', { garde: 'semaine' })], known)
+  assert.deepEqual(out.map((x) => x.id), ['pg-1', 'pg-g-neuve', 'pg-2'])
+  assert.equal(out[0].position, 'exacte')
+  assert.equal(out[0].garde, 'semaine')
+  assert.equal(out[2].garde, undefined, 'l’ancienne garde est retirée')
+})
