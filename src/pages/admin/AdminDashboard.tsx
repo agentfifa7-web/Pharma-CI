@@ -1,14 +1,15 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Activity, Bike, CheckCircle2, Copy, FileText, LayoutDashboard, MapPin, ShieldAlert, Wallet } from 'lucide-react'
 import { MISSION_LABEL, useStore } from '../../store/useStore'
 import { PHARMACIES } from '../../data/pharmacies'
 import { MISSION_TONE, missionAgent } from '../../data/statusUi'
 import { useFraud } from '../../lib/fraud'
-import { fcfa, relativeFr } from '../../lib/format'
+import { dateFr, fcfa, relativeFr } from '../../lib/format'
 import MapView, { type MapMarker } from '../../components/MapView'
-import { Badge, PageHeader, Stat, cx } from '../../components/ui'
+import { Badge, Notice, PageHeader, Stat, cx } from '../../components/ui'
 import ServiceAccess from '../../components/ServiceAccess'
+import { loadSyncState } from '../../services/pharmacyProvider'
 import { DataTable, Panel, Td } from './adminKit'
 
 const SEVERITY_TONE = { faible: 'slate', moyenne: 'orange', elevee: 'red' } as const
@@ -35,6 +36,23 @@ const MODULES: { emoji: string; label: string; to: string }[] = [
   { emoji: '⚖️', label: 'Réglementation', to: '/admin/contenus?tab=reglementation' },
   { emoji: '🔒', label: 'Sécurité', to: '/admin/securite' },
 ]
+
+/** Alerte quand une source de données est en panne ou que la synchronisation quotidienne ne passe plus. */
+function SyncAlert() {
+  const [alert, setAlert] = useState<{ stopped?: string; failures: { source: string; since: string }[] }>()
+  useEffect(() => {
+    void loadSyncState().then((s) => s && setAlert({ stopped: Date.now() - Date.parse(s.checkedAt) > 48 * 3600000 ? s.checkedAt : undefined, failures: s.failures }))
+  }, [])
+  if (!alert || (!alert.stopped && !alert.failures.length)) return null
+  return (
+    <Notice tone="red" icon={<ShieldAlert size={16} />} className="mb-5">
+      <p className="font-bold">Mises à jour automatiques : problème détecté</p>
+      {alert.stopped && <p>Plus aucune mise à jour complète depuis le {dateFr(alert.stopped)}. Les pharmacies de garde peuvent être périmées.</p>}
+      {alert.failures.map((f) => <p key={f.source}>{f.source} : en panne depuis le {dateFr(f.since)}</p>)}
+      <p className="mt-1 text-xs">Une panne d'un seul jour se répare souvent toute seule. Si elle dure, demandez une correction.</p>
+    </Notice>
+  )
+}
 
 export default function AdminDashboard() {
   const missions = useStore((s) => s.missions)
@@ -73,6 +91,7 @@ export default function AdminDashboard() {
     <div>
       <PageHeader title="Command Center" subtitle="Vue d'ensemble en temps réel de l'activité PHARMA CI" icon={<LayoutDashboard />} />
       <ServiceAccess />
+      <SyncAlert />
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Missions actives" value={k.active.length} icon={<Activity size={20} />} tone="accent" />

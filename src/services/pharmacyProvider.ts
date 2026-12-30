@@ -55,6 +55,10 @@ async function getJson<T>(name: string, timeoutMs: number): Promise<T | undefine
   }
 }
 
+/** État de la synchronisation automatique (sources en panne), écrit par scripts/sync-pharmacies/etat.mjs. */
+export const loadSyncState = () =>
+  getJson<{ checkedAt: string; failures: { source: string; error: string; since: string }[] }>('etat.json', 15000)
+
 /** Charge toutes les données synchronisées (pharmacies, médicaments, établissements, actualités, alertes). */
 export async function loadAllData(timeoutMs = 15000) {
   await Promise.all([

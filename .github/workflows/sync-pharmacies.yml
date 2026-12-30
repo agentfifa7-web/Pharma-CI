@@ -25,6 +25,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: sync-pharmacies
@@ -69,6 +70,13 @@ jobs:
             sleep $((i * 10))
           done
           exit 1
+      # Ticket GitHub attribué à la propriétaire du dépôt (donc e-mail) ; ne doit jamais bloquer la publication du site.
+      - name: Alerte si une source est en panne
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/sync-pharmacies/alerte.mjs ${{ job.status != 'success' && '--arret' || '' }}
       - name: Sauvegarde des données (téléchargeable depuis le résumé du lancement)
         if: always()
         uses: actions/upload-artifact@v4

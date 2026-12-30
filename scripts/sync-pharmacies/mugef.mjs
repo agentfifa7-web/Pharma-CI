@@ -16,6 +16,7 @@ import { promisify } from 'node:util'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { noteFailure } from './etat.mjs'
 import { isMugefList, mergeMugef, mugefEdition, parseMugef } from './mugef-parse.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -68,6 +69,7 @@ if (!OFFLINE) {
     }
   } catch (e) {
     log(`site MUGEF-CI indisponible (${e.message}) : on garde la copie enregistrée`)
+    await noteFailure('Prix des médicaments (MUGEF-CI)', e.message)
   }
 }
 if (!list) {

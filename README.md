@@ -113,6 +113,9 @@ Ce qui n'a **pas** de source réelle reste **vide** (avec un message explicatif)
 base des numéros de lot, informations de notice (indications, effets indésirables…), populations par commune (calcul de
 couverture). Les assureurs partenaires et les comptes des agents sont créés par l'administration.
 
+Si une source de données tombe en panne, un bandeau s'affiche dans Admin → Command Center ; si la panne dure plus de 20 heures
+(ou si la synchronisation s'arrête), un ticket GitHub est ouvert et attribué au propriétaire du dépôt.
+
 Limites actuelles : paiements vérifiés et remboursements envoyés à la main dans Wave Business ; signalements d'effets
 indésirables reçus dans Admin → Support, à déclarer à l'AIRP par l'administration ; conformité avec l'Autorité de
 protection des données (autoritedeprotection.ci) à vérifier.

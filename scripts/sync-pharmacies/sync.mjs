@@ -16,6 +16,7 @@
  * Bonnes pratiques : requêtes espacées, User-Agent identifié, cache. Vérifier les conditions
  * d'utilisation du site et privilégier un accord avec l'éditeur.
  */
+import { noteFailure, startRun } from './etat.mjs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -350,11 +351,13 @@ async function step(label, fn) {
     return await fn()
   } catch (e) {
     log(`⚠️  ${label} : ${e.message} — données précédentes conservées`)
+    if (!OFFLINE) await noteFailure(label, e.message)
     return undefined
   }
 }
 
 async function main() {
+  if (!OFFLINE) await startRun()
   log(FROM_CACHE ? 'mode hors ligne (cache des fiches)' : OFFLINE ? 'mode hors ligne (fixtures)' : `source : ${BASE}`)
   const cache = existsSync(CACHE) ? JSON.parse(await readFile(CACHE, 'utf8')) : {}
   const saveCache = async () => {

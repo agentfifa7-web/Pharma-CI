@@ -18,6 +18,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
+import { noteFailure } from './etat.mjs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -82,6 +83,7 @@ async function step(label, fn) {
     await fn()
   } catch (e) {
     console.warn(`[officiel] ${label} : échec, version précédente conservée —`, e.message)
+    if (!FIX) await noteFailure(label, e.message)
   }
 }
 
@@ -158,11 +160,14 @@ await step('alertes (AIRP + OMS)', async () => {
   await step('AIRP (avis)', async () => {
     // L'AIRP publie ses derniers avis sur sa page d'accueil : on les cumule d'un passage à l'autre.
     const home = await source('api-data.json', `${AIRP_API}/data`, { json: true })
-    for (const a of airpAlerts(home.alerts ?? [])) byId.set(a.id, a)
+    const found = airpAlerts(home.alerts ?? [])
+    if (!found.length) throw new Error('aucun avis lu — format modifié ?')
+    for (const a of found) byId.set(a.id, a)
   })
   await step('OMS (alertes produits médicaux)', async () => {
     const since = new Date(Date.now() - 2 * 365 * 864e5).toISOString().slice(0, 10)
     const html = await source('who-alerts.html', 'https://www.who.int/teams/regulation-prequalification/incidents-and-SF/full-list-of-who-medical-product-alerts')
+    if (!parseWhoAlerts(html, '').length) throw new Error('aucune alerte lue — page modifiée ?')
     for (const a of parseWhoAlerts(html, since)) byId.set(a.id, a)
   })
   const alerts = [...byId.values()].sort((a, b) => b.date.localeCompare(a.date))
@@ -185,11 +190,15 @@ await step('actualités (AIP + Ordre)', async () => {
   const extra = []
   await step('AIP', async () => {
     const xml = await source('aip-sante-feed.xml', 'https://www.aip.ci/category/sante/feed/')
-    extra.push(...parseRss(xml, { prefix: 'aip', category: 'AIP — Santé', emoji: '📰' }))
+    const found = parseRss(xml, { prefix: 'aip', category: 'AIP — Santé', emoji: '📰' })
+    if (!found.length) throw new Error('aucun article lu — format modifié ?')
+    extra.push(...found)
   })
   await step('Ordre des pharmaciens', async () => {
     const xml = await source('ordre-feed.xml', 'https://ordrepharmacien.ci/feed/')
-    extra.push(...parseRss(xml, { prefix: 'onp', category: 'Ordre des pharmaciens', emoji: '⚕️' }))
+    const found = parseRss(xml, { prefix: 'onp', category: 'Ordre des pharmaciens', emoji: '⚕️' })
+    if (!found.length) throw new Error('aucun article lu — format modifié ?')
+    extra.push(...found)
   })
   data.articles = [...data.articles, ...extra].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40)
   log(`actualités : ${extra.length} articles officiels, ${data.articles.length} au total`)

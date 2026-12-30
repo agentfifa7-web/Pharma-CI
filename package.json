@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "node --test src/lib/money.test.mjs services/ordonnance-ia/worker.test.mjs",
     "sync:pharmacies": "node scripts/sync-pharmacies/sync.mjs",
-    "sync:test": "node --test scripts/sync-pharmacies/parse.test.mjs scripts/sync-pharmacies/official.test.mjs scripts/sync-pharmacies/roster.test.mjs scripts/sync-pharmacies/mugef.test.mjs",
+    "sync:test": "node --test scripts/sync-pharmacies/parse.test.mjs scripts/sync-pharmacies/official.test.mjs scripts/sync-pharmacies/roster.test.mjs scripts/sync-pharmacies/mugef.test.mjs scripts/sync-pharmacies/etat.test.mjs",
     "sync:garde": "node scripts/sync-pharmacies/roster.mjs"
   },
   "dependencies": {
