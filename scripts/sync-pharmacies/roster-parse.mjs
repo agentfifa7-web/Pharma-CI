@@ -270,6 +270,14 @@ export function groupRoster(entries) {
   return [...groups.values()]
 }
 
+/** Erreurs de l'annuaire source, vérifiées à la main ; réappliquées à chaque synchronisation. */
+const FIXES = {
+  'pg-10235': { commune: 'Attécoubé' }, // Abobodoumé : son adresse et l'UNPPCI disent Attécoubé
+  // Mère de Grâces : placée à Cocody par une homonyme d'OpenStreetMap ; ici, centre de son quartier, Banco Nord.
+  'pg-11049': { commune: 'Attécoubé', position: { lat: 5.34374, lng: -4.05411 }, positionApprox: true },
+}
+const DUPLICATES = new Set(['pg-11048']) // même téléphone et même adresse que pg-10235
+
 /**
  * Ajoute le tour de garde du mois aux pharmacies :
  * - chaque pharmacie retrouvée (même numéro de téléphone dans la même ville, sinon même nom dans la même commune)
@@ -286,9 +294,9 @@ export function mergeRoster(data, rosters, now = new Date()) {
     entries.push(...r.entries)
   }
   const weekList = [...weeks.values()].sort((a, b) => a.start.localeCompare(b.start))
-  const pharmacies = data.pharmacies.filter((p) => !p.id.startsWith(ROSTER_ID)).map((p) => {
+  const pharmacies = data.pharmacies.filter((p) => !p.id.startsWith(ROSTER_ID) && !DUPLICATES.has(p.id)).map((p) => {
     const { gardes: _drop, ...rest } = p
-    return rest
+    return { ...rest, ...FIXES[p.id] }
   })
   const byPhone = new Map()
   for (const p of pharmacies) {

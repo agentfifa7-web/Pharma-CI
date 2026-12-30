@@ -156,3 +156,12 @@ test('« PHARMACIE » en toutes lettres, ancien fixe à 8 chiffres, fiche provis
   const out = mergeRoster({ counts: {}, pharmacies: [{ ...base, id: 'pg-1', name: 'Pharmacie du Palais', phone: '22 55 79 07' }, { ...base, id: 'pg-g-havila-km17', name: 'Pharmacie Havila', city: 'Km 17', phone: '', garde }] }, [{ weeks: [parseWeek(W1)], entries }], new Date('2026-12-06T12:00:00Z'))
   assert.deepEqual(out.pharmacies.map((p) => [p.id, !!p.garde]), [['pg-1', true], ['rs-havila-abidjan-bingerville', true]])
 })
+
+test('erreurs connues de l’annuaire : corrigées à chaque fusion, sans doublon', () => {
+  const p = (id, name) => ({ id, name, city: 'Abidjan', commune: 'Yopougon', phone: '', position: { lat: 5.35187, lng: -3.98008 } })
+  const entry = { start: '2026-12-26T08:00:00.000Z', week: '2026-12-26T08:00:00.000Z', name: 'MERE DE GRACES', city: 'Abidjan', commune: 'Attécoubé', phones: ['0556004354'] }
+  const roster = { weeks: [{ start: entry.start, end: '2027-01-02T08:00:00.000Z', label: 'x' }], entries: [entry] }
+  const out = mergeRoster({ pharmacies: [p('pg-11049', 'Pharmacie Mère de Graces'), p('pg-10235', 'A'), p('pg-11048', 'A')] }, [roster], new Date('2026-12-30T12:00:00Z')).pharmacies
+  assert.deepEqual(out.map((x) => [x.id, x.commune, !!x.garde]), [['pg-11049', 'Attécoubé', true], ['pg-10235', 'Attécoubé', false]])
+  assert.ok(out[0].position.lng < -4.05 && out[0].positionApprox)
+})
