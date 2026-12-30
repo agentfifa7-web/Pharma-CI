@@ -25,11 +25,11 @@ export default function PharmacyCard({ p, compact }: { p: PharmacyView; compact?
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <Link to={`/pharmacies/${p.id}`} className="font-bold leading-tight hover:text-brand-600">{p.name}</Link>
-            <button onClick={() => toggle(p.id)} aria-label="Favori" className="shrink-0 text-slate-300 hover:text-red-500">
+            <button onClick={() => toggle(p.id)} aria-label="Favori" className="-m-3 shrink-0 p-3 text-slate-300 hover:text-red-500">
               <Heart size={18} className={fav ? 'fill-red-500 text-red-500' : ''} />
             </button>
           </div>
-          <p className="mt-0.5 flex items-center gap-1 truncate text-sm text-slate-500"><MapPin size={13} className="shrink-0" />{p.address} · {formatDistance(p.km)}</p>
+          <p className="mt-0.5 flex items-center gap-1 text-sm text-slate-500"><MapPin size={13} className="shrink-0" /><span className="truncate">{p.address}</span><span className="shrink-0 whitespace-nowrap">· {formatDistance(p.km)}</span></p>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <OpenBadge state={p.open.state} label={p.open.label} />
             <span className="text-xs text-slate-500">{p.open.detail}</span>

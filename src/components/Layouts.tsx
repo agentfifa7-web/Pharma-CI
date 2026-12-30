@@ -230,7 +230,7 @@ export function PatientLayout() {
 
       {/* Bouton URGENCE permanent */}
       {pathname !== '/urgences' && (
-        <Link to="/urgences" className="fixed right-4 bottom-24 z-[950] flex items-center gap-2 rounded-full bg-red-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-red-600/30 hover:bg-red-700 lg:bottom-6">
+        <Link to="/urgences" className="fixed right-4 bottom-24 z-[950] flex h-14 w-14 flex-col items-center justify-center gap-0.5 rounded-full bg-red-600 text-[9px] font-bold text-white shadow-lg shadow-red-600/30 hover:bg-red-700 lg:bottom-6 lg:h-auto lg:w-auto lg:flex-row lg:gap-2 lg:px-4 lg:py-3 lg:text-sm">
           <Siren size={18} /> URGENCE
         </Link>
       )}
