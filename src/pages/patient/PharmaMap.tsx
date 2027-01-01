@@ -36,9 +36,9 @@ export default function PharmaMap() {
   const agents = useStore((s) => s.agents)
   const missions = useStore((s) => s.missions)
   const position = useStore((s) => s.user.position)
-  const { locate, loading } = useLocate()
+  const { locate, loading, error } = useLocate()
   const [on, setOn] = useState<Record<LayerKey, boolean>>({ pharmacies: true, garde: true, centres: true, labos: true, agents: true, missions: true })
-  const [center, setCenter] = useState<LatLng | undefined>()
+  const [follow, setFollow] = useState(false)
 
   const data = useMemo(() => {
     const garde = pharmacies.filter((p) => p.onGarde)
@@ -136,10 +136,12 @@ export default function PharmaMap() {
         ))}
       </div>
 
+      {error && <p role="alert" className="mb-3 text-sm font-semibold text-red-700">{error}</p>}
+
       <div className="relative">
-        <MapView markers={markers} center={center} zoom={14} className="h-[calc(100dvh-19rem)] min-h-[420px] overflow-hidden rounded-2xl border border-slate-200 shadow-sm" />
+        <MapView markers={markers} center={follow ? position : undefined} zoom={14} className="h-[calc(100dvh-19rem)] min-h-[420px] overflow-hidden rounded-2xl border border-slate-200 shadow-sm" />
         <button
-          onClick={() => { locate(); setCenter({ ...position }) }}
+          onClick={() => { setFollow(true); void locate() }}
           className="absolute right-3 bottom-3 z-[500] flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-ink shadow-lg ring-1 ring-slate-200 hover:bg-slate-50"
         >
           <Crosshair size={16} className="text-brand-600" />{loading ? 'Localisation…' : 'Centrer sur moi'}

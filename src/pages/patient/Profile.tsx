@@ -31,7 +31,7 @@ export default function Profile() {
   const setAccountUser = useStore((s) => s.setAccountUser)
   const signOut = useStore((s) => s.signOut)
   const patientAccount = account?.user.role === 'patient' ? account : undefined
-  const { locate, loading } = useLocate()
+  const { locate, loading, error } = useLocate()
 
   const [form, setForm] = useState(() => toForm(user))
   const [saved, setSaved] = useState(false)
@@ -129,6 +129,7 @@ export default function Profile() {
           <div className="min-w-0 flex-1 text-sm">
             <p className="font-bold">{locationGranted ? 'Position GPS activée' : 'Position par défaut'}</p>
             <p className="text-slate-500">{user.position.lat.toFixed(4)}, {user.position.lng.toFixed(4)} — utilisée pour les pharmacies proches et la livraison.</p>
+            {error && <p role="alert" className="mt-1 font-semibold text-red-700">{error}</p>}
           </div>
           <Button variant="outline" onClick={locate} disabled={loading}>{loading ? <Loader2 size={16} className="animate-spin" /> : <LocateFixed size={16} />} Me localiser</Button>
         </Card>

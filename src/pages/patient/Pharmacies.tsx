@@ -65,14 +65,14 @@ export default function Pharmacies() {
   const [city, setCity] = useState('')
   const [view, setView] = useState<'liste' | 'carte'>('liste')
   const [limit, setLimit] = useState(PAGE)
-  const { locate, loading } = useLocate()
+  const { locate, loading, error } = useLocate()
   const position = useStore((s) => s.user.position)
   const granted = useStore((s) => s.locationGranted)
 
   const parsed = useMemo(() => parseQuery(q), [q])
 
   const toggle = (k: Flag) => {
-    if (k === 'near' && !flags.has('near')) locate()
+    if (k === 'near' && !flags.has('near')) void locate()
     setFlags((f) => { const n = new Set(f); if (n.has(k)) n.delete(k); else n.add(k); return n })
     setLimit(PAGE)
   }
@@ -186,8 +186,9 @@ export default function Pharmacies() {
         <p><strong className="tabular-nums">{results.length}</strong> pharmacie{results.length > 1 ? 's' : ''} trouvée{results.length > 1 ? 's' : ''}
           <span className="text-slate-500"> · triées par distance{granted ? '' : ' (position approximative)'}</span>
         </p>
-        {!granted && <button onClick={locate} className="flex items-center gap-1 text-sm font-semibold text-brand-600"><Crosshair size={14} />{loading ? 'Localisation…' : 'Utiliser ma position'}</button>}
+        <button onClick={locate} disabled={loading} className="flex items-center gap-1 text-sm font-semibold text-brand-600"><Crosshair size={14} />{loading ? 'Localisation…' : granted ? 'Actualiser ma position' : 'Utiliser ma position'}</button>
       </div>
+      {error && <p role="alert" className="mb-3 text-sm font-semibold text-red-700">{error}</p>}
 
       {results.length === 0 ? (
         <EmptyState icon={<Search />} title="Aucune pharmacie ne correspond" text="Essayez une autre commune ou retirez un filtre." action={<Button variant="outline" onClick={() => { setQ(''); setFlags(new Set()); setCommune(''); setCity('') }}>Réinitialiser</Button>} />

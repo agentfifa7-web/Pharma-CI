@@ -31,6 +31,16 @@ export const pharmacyDirectionsUrl = (p: { name: string; commune: string; city: 
 export const directionsUrl = (to: LatLng, from?: LatLng) =>
   `https://www.google.com/maps/dir/?api=1${from ? `&origin=${from.lat},${from.lng}` : ''}&destination=${to.lat},${to.lng}`
 
+/** Position GPS du téléphone : mesure précise, sinon (intérieur, réseau faible) position approchée de moins d'une minute. */
+export async function gpsPosition(geo: Geolocation): Promise<LatLng> {
+  const ask = (options: PositionOptions) =>
+    new Promise<LatLng>((ok, fail) => geo.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude }), fail, options))
+  return ask({ enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }).catch((e: GeolocationPositionError) => {
+    if (e.code === 1) throw e // autorisation refusée : inutile de réessayer
+    return ask({ enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 })
+  })
+}
+
 /** Point intermédiaire entre a et b (t ∈ [0,1]). */
 export const lerp = (a: LatLng, b: LatLng, t: number): LatLng => ({
   lat: a.lat + (b.lat - a.lat) * t,

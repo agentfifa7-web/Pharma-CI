@@ -6,6 +6,7 @@ import {
   MessageSquareText,
 } from 'lucide-react'
 import { useActiveProfile, useStore } from '../store/useStore'
+import { useFreshPosition } from '../lib/usePharmacies'
 import { DemoBanner, cx } from './ui'
 import Simulation from './Simulation'
 import InstallBanner from './InstallBanner'
@@ -165,6 +166,8 @@ export function PatientLayout() {
   const activeMissions = useStore((s) => s.missions.filter((m) => !['livree', 'annulee'].includes(m.status)).length)
   const [menu, setMenu] = useState(false)
   const { pathname } = useLocation()
+  // Commande en cours : le lieu et le prix de livraison ne doivent pas changer pendant le paiement.
+  useFreshPosition(pathname.startsWith('/ordonnances/'))
 
   const bottom: NavItem[] = [
     { to: '/', label: 'Accueil', icon: <Home size={22} />, end: true },

@@ -61,6 +61,8 @@ type State = {
   activeProfileId: string
   seniorMode: boolean
   locationGranted: boolean
+  /** Date de la dernière position GPS reçue. */
+  positionAt?: string
   insurance?: UserInsurance
   favorites: string[]
   prescriptions: Prescription[]
@@ -192,6 +194,7 @@ const initial = () => ({
   activeProfileId: 'pf-moi',
   seniorMode: false,
   locationGranted: false,
+  positionAt: undefined,
   insurance: undefined,
   favorites: [] as string[],
   prescriptions: [] as Prescription[],
@@ -244,7 +247,7 @@ export const useStore = create<State>()(
         ...initial(),
 
         setUser: (u) => set((s) => ({ user: { ...s.user, ...u } })),
-        setPosition: (position, granted) => set((s) => ({ user: { ...s.user, position }, locationGranted: granted })),
+        setPosition: (position, granted) => set((s) => ({ user: { ...s.user, position }, locationGranted: granted, positionAt: now() })),
         setSeniorMode: (seniorMode) => set({ seniorMode }),
         addProfile: (p) => set((s) => ({ profiles: [...s.profiles, { ...p, id: uid('pf-') }] })),
         updateProfile: (id, p) => set((s) => ({ profiles: s.profiles.map((x) => (x.id === id ? { ...x, ...p } : x)) })),

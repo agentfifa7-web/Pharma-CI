@@ -4,6 +4,7 @@ import { Crosshair, Footprints, Car, Navigation, Phone } from 'lucide-react'
 import type { PharmacyView } from '../lib/usePharmacies'
 import { useLocate } from '../lib/usePharmacies'
 import { formatDistance, pharmacyDirectionsUrl, travelMinutes } from '../lib/geo'
+import { dateTimeFr, timeFr } from '../lib/format'
 import { useStore } from '../store/useStore'
 import MapView from './MapView'
 import { cx } from './ui'
@@ -17,7 +18,8 @@ const CHOICES = 3
 export default function NearestGarde({ pharmacies, online }: { pharmacies: PharmacyView[]; online: boolean }) {
   const position = useStore((s) => s.user.position)
   const located = useStore((s) => s.locationGranted)
-  const { locate, loading } = useLocate()
+  const positionAt = useStore((s) => s.positionAt)
+  const { locate, loading, error } = useLocate()
   const [pick, setPick] = useState(0)
 
   // Les plus proches d'abord (la liste reçue est déjà triée par distance) ; ouvertes en priorité.
@@ -32,11 +34,11 @@ export default function NearestGarde({ pharmacies, online }: { pharmacies: Pharm
     <section className="mb-5 overflow-hidden rounded-3xl border border-red-200 bg-white shadow-sm" aria-labelledby="garde-proche">
       <div className="p-4">
         <h2 id="garde-proche" className="flex items-center gap-2 text-base font-bold">🚨 Pharmacie de garde la plus proche</h2>
-        {!located && (
-          <button onClick={locate} disabled={loading} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-sky-50 py-2 text-sm font-semibold text-sky-700 ring-1 ring-sky-200 hover:bg-sky-100 disabled:opacity-60">
-            <Crosshair size={15} />{loading ? 'Recherche de votre position…' : 'Me localiser pour trouver la plus proche'}
-          </button>
-        )}
+        <button onClick={locate} disabled={loading} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-sky-50 py-2 text-sm font-semibold text-sky-700 ring-1 ring-sky-200 hover:bg-sky-100 disabled:opacity-60">
+          <Crosshair size={15} />{loading ? 'Recherche de votre position…' : located ? 'Actualiser ma position' : 'Me localiser pour trouver la plus proche'}
+        </button>
+        {error && <p role="alert" className="mt-2 text-sm font-semibold text-red-700">{error}</p>}
+        {located && <p className="mt-1 text-xs text-slate-500">{positionAt ? `Votre position a été relevée ${new Date(positionAt).toDateString() === new Date().toDateString() ? `à ${timeFr(positionAt)}` : `le ${dateTimeFr(positionAt)}`}.` : 'Votre position est ancienne.'} Si vous avez changé de quartier, actualisez-la.</p>}
         {!located && <p className="mt-1 text-xs text-slate-500">Sans votre position, la distance est calculée depuis le Plateau (Abidjan).</p>}
 
         {nearest.length > 1 && (
@@ -71,7 +73,7 @@ export default function NearestGarde({ pharmacies, online }: { pharmacies: Pharm
       />
 
       <div className="grid grid-cols-2 gap-2 p-4">
-        <a href={pharmacyDirectionsUrl(p, located ? position : undefined)} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-1.5 rounded-xl bg-red-600 py-2.5 text-sm font-bold text-white hover:bg-red-700">
+        <a href={pharmacyDirectionsUrl(p)} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-1.5 rounded-xl bg-red-600 py-2.5 text-sm font-bold text-white hover:bg-red-700">
           <Navigation size={16} />Itinéraire
         </a>
         {p.phone ? (

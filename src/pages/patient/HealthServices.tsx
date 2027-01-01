@@ -20,7 +20,7 @@ export default function HealthServices() {
   const [query, setQuery] = useState('')
   const [shown, setShown] = useState(PAGE)
   const position = useStore((s) => s.user.position)
-  const { locate, loading } = useLocate()
+  const { locate, loading, error } = useLocate()
 
   /** Index de recherche (calculé une fois) : nom, commune, ville, catégorie. */
   const indexed = useMemo(
@@ -74,6 +74,7 @@ export default function HealthServices() {
         icon={<Hospital size={22} />}
         action={<Button variant="outline" size="sm" onClick={locate} disabled={loading}><Crosshair size={15} /><span className="hidden sm:inline">{loading ? 'Localisation…' : 'Me localiser'}</span></Button>}
       />
+      {error && <p role="alert" className="mb-3 text-sm font-semibold text-red-700">{error}</p>}
 
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {EMERGENCY_NUMBERS.slice(0, 2).map((e) => (
