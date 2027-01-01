@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  airpAlerts, airpDate, ammFields, markAuthorized, mergeAirpMedications, mergeOsmPharmacies, mergeOsmPlaces, nameSimilarity,
+  keepOsm, airpAlerts, airpDate, ammFields, markAuthorized, mergeAirpMedications, mergeOsmPharmacies, mergeOsmPlaces, nameSimilarity,
   nearestPlace, osmHealthKind, parseRss, parseWhoAlerts, resolveAirpCity,
 } from './official-parse.mjs'
 
@@ -118,4 +118,11 @@ test('flux RSS : titre, extrait court et lien', () => {
   assert.equal(a.title, 'Don de sang à Séguéla')
   assert.ok(a.excerpt.length <= 281)
   assert.equal(a.url, 'https://www.aip.ci/123/')
+})
+
+test('OpenStreetMap : réponse coupée ou vide refusée, seuls les champs utiles sont gardés', () => {
+  const e = { type: 'node', id: 1, lat: 5, lon: -4, tags: { amenity: 'pharmacy', name: 'X', operator: 'Y' } }
+  assert.throws(() => keepOsm({ elements: [e], remark: 'runtime error: Query timed out' }, 1))
+  assert.throws(() => keepOsm({ elements: [] }))
+  assert.deepEqual(keepOsm({ elements: [e, { type: 'node', id: 2 }] }, 1).map((x) => x.tags), [{ name: 'X', amenity: 'pharmacy' }])
 })

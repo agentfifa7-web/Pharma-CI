@@ -22,7 +22,7 @@ import { noteFailure } from './etat.mjs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  AIRP_API, airpAlerts, markAuthorized, mergeAirpMedications, mergeOsmPharmacies, mergeOsmPlaces, parseRss, parseWhoAlerts,
+  AIRP_API, airpAlerts, keepOsm, markAuthorized, mergeAirpMedications, mergeOsmPharmacies, mergeOsmPlaces, parseRss, parseWhoAlerts,
 } from './official-parse.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -90,10 +90,23 @@ async function step(label, fn) {
 const OVERPASS = 'https://overpass-api.de/api/interpreter'
 const OSM_QUERY = '[out:json][timeout:170];area["ISO3166-1"="CI"][admin_level=2]->.a;(nwr["amenity"~"^(pharmacy|hospital|clinic|doctors|dentist)$"](area.a);nwr["healthcare"](area.a););out center tags;'
 
+const OSM_CACHE = join(HERE, 'cache', 'osm.json')
+
+/** Service en panne : dernière copie complète, sinon ses pharmacies et centres de santé disparaîtraient du site. */
 let osm
-const osmElements = async () => {
-  osm ??= (await source('osm-sante.json.gz', OVERPASS, { json: true, body: `data=${encodeURIComponent(OSM_QUERY)}` })).elements
-  return osm
+const osmElements = () => (osm ??= loadOsm())
+async function loadOsm() {
+  try {
+    const fresh = keepOsm(await source('osm-sante.json.gz', OVERPASS, { json: true, body: `data=${encodeURIComponent(OSM_QUERY)}` }))
+    if (!FIX) await writeFile(OSM_CACHE, JSON.stringify(fresh) + '\n')
+    return fresh
+  } catch (e) {
+    if (FIX) throw e
+    const saved = JSON.parse(await readFile(OSM_CACHE, 'utf8'))
+    console.warn(`[officiel] OpenStreetMap : échec, dernière copie utilisée (${saved.length} lieux) —`, e.message)
+    await noteFailure('OpenStreetMap', e.message)
+    return saved
+  }
 }
 
 /* ---------- Pharmacies ---------- */
@@ -101,7 +114,7 @@ const osmElements = async () => {
 await step('pharmacies (AIRP + OpenStreetMap)', async () => {
   const data = await readJson('pharmacies.json')
   // Repartir de l'annuaire principal : retirer les ajouts et marques d'un passage précédent.
-  data.pharmacies = data.pharmacies.filter((p) => !p.id.startsWith('osm-'))
+  data.pharmacies = data.pharmacies.filter((p) => !/^(osm|rs)-/.test(p.id)) // « rs- » : recréées ensuite par roster.mjs
   for (const p of data.pharmacies) delete p.authorized
   const defaultHours = data.pharmacies.find((p) => p.hoursApprox)?.hours ?? [null, ['08:00', '20:00'], ['08:00', '20:00'], ['08:00', '20:00'], ['08:00', '20:00'], ['08:00', '20:00'], ['08:00', '12:00']]
 

@@ -280,10 +280,13 @@ const FIXES = {
   'pg-10592': { commune: 'Marcory' }, // Zone 3
   'pg-10856': { commune: 'Cocody', phone: '+225 07 77 88 74 14' }, // Tera
   'pg-9358': { phone: '+225 07 58 46 00 33' }, // 220 Logements, Yamoussoukro
+  // Koweït Marché : une homonyme d'OpenStreetMap la plaçait vers Adjamé ; ici, à 800 m du Carrefour Koweït.
+  'pg-g-koweitmarche-abidjan': { position: { lat: 5.3150304, lng: -4.053455 }, positionApprox: undefined },
 }
 
 /** Fiche en double → fiche conservée, celle dont la ville correspond à l'adresse (même téléphone, même lieu ; vérifié à la main). */
 const DUPLICATES = {
+  'osm-n10049288517': 'pg-g-koweitmarche-abidjan', // Koweït Marché
   'pg-11048': 'pg-10235', // D'Abobodoumé
   'pg-9798': 'pg-12835', // Bien-Être, San-Pédro
   'pg-9797': 'pg-9524', // Nabenou, San-Pédro

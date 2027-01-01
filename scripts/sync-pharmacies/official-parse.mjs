@@ -117,6 +117,16 @@ const osmUrl = (e) => `https://www.openstreetmap.org/${e.type}/${e.id}`
 const osmPhone = (t) => (t.phone ?? t['contact:phone'] ?? '').split(';')[0].trim()
 const osmAddress = (t, place) => [t['addr:street'] && [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' '), t['addr:suburb'], place.commune].filter(Boolean).join(', ')
 
+const OSM_TAGS = ['name', 'amenity', 'healthcare', 'emergency', 'opening_hours', 'phone', 'contact:phone', 'addr:housenumber', 'addr:street', 'addr:suburb']
+
+/** Réponse OpenStreetMap réduite aux champs utiles ; refuse une réponse vide ou coupée (le service répond alors quand même « 200 »). */
+export function keepOsm({ elements = [], remark }, min = 1000) {
+  if (remark || elements.length < min) throw new Error(remark ?? `liste incomplète (${elements.length})`)
+  return elements
+    .filter((e) => e.tags?.name)
+    .map(({ type, id, lat, lon, center, tags }) => ({ type, id, lat, lon, center, tags: Object.fromEntries(OSM_TAGS.filter((k) => tags[k]).map((k) => [k, tags[k]])) }))
+}
+
 /**
  * Complète l'annuaire avec les pharmacies OpenStreetMap :
  *  - pharmacie déjà connue (nom proche à moins de 400 m, ou même nom dans la ville) : on corrige sa
