@@ -1,1 +1,1 @@
-{"checkedAt":"2027-01-01T14:55:15.244Z","failures":[],"previous":[{"source":"OpenStreetMap (pharmacies)","error":"https://overpass-api.de/api/interpreter : fetch failed","since":"2026-12-31T14:39:39.200Z"},{"source":"établissements (OpenStreetMap)","error":"https://overpass-api.de/api/interpreter : fetch failed","since":"2026-12-31T14:40:04.901Z"}]}
+{"checkedAt":"2027-01-02T02:56:31.556Z","failures":[{"source":"OpenStreetMap","error":"https://overpass-api.de/api/interpreter : fetch failed","since":"2027-01-02T03:07:00.375Z"}],"previous":[]}
