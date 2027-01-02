@@ -280,12 +280,16 @@ const FIXES = {
   'pg-10592': { commune: 'Marcory' }, // Zone 3
   'pg-10856': { commune: 'Cocody', phone: '+225 07 77 88 74 14' }, // Tera
   'pg-9358': { phone: '+225 07 58 46 00 33' }, // 220 Logements, Yamoussoukro
+  // Bagoé et Saint Paul : coordonnées à plus de 6 km de leur adresse ; ici, centre de leur commune.
+  'pg-10783': { position: { lat: 5.296, lng: -3.949 }, positionApprox: true },
+  'pg-10181': { position: { lat: 5.304, lng: -3.984 }, positionApprox: true },
   // Koweït Marché : une homonyme d'OpenStreetMap la plaçait vers Adjamé ; ici, à 800 m du Carrefour Koweït.
   'pg-g-koweitmarche-abidjan': { position: { lat: 5.3150304, lng: -4.053455 }, positionApprox: undefined },
 }
 
 /** Fiche en double → fiche conservée, celle dont la ville correspond à l'adresse (même téléphone, même lieu ; vérifié à la main). */
 const DUPLICATES = {
+  'pg-10807': 'pg-10327', // Canal, Koumassi (placée à Abobo)
   'osm-n10049288517': 'pg-g-koweitmarche-abidjan', // Koweït Marché
   'pg-11048': 'pg-10235', // D'Abobodoumé
   'pg-9798': 'pg-12835', // Bien-Être, San-Pédro
@@ -387,6 +391,8 @@ export function mergeRoster(data, rosters, now = new Date()) {
     if (match) {
       used.add(match.id)
       match.gardes = gardes
+      // La commune du document officiel prime sur celle de l'annuaire (Boissy, à Yopougon, y était classée à Abobo).
+      if (g.city === 'Abidjan' && g.commune) match.commune = g.commune
       const old = digits(match.phone)
       // Pas de numéro, ou ancien format à 8 chiffres : celui du document.
       const phone = old ? old.length === 8 && g.phones.find((d) => d.endsWith(old)) : g.phones[0]

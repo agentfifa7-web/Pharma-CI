@@ -190,3 +190,11 @@ test('même numéro avant nom voisin : la garde ne va pas à une autre pharmacie
   assert.equal(out.find((p) => p.id === 'pg-1').gardes[0].start, w1)
   assert.equal(out.find((p) => p.id === 'pg-1').phone, '+225 27 30 64 04 12')
 })
+
+test('commune : celle du document officiel prime sur celle de l’annuaire', () => {
+  const week = { start: '2027-01-02T08:00:00.000Z', end: '2027-01-09T08:00:00.000Z', label: '' }
+  const boissy = { id: 'pg-1', name: 'Pharmacie Boissy', city: 'Abidjan', commune: 'Abobo', phone: '+225 27 23 45 65 59', position: { lat: 5.327, lng: -4.051 } }
+  const entry = { week: week.start, city: 'Abidjan', commune: 'Yopougon', name: 'BOISSY', phones: ['2723456559'] }
+  const out = mergeRoster({ pharmacies: [boissy], counts: {} }, [{ weeks: [week], entries: [entry] }], new Date('2027-01-02T12:00:00Z'))
+  assert.deepEqual(out.pharmacies.map((p) => [p.id, p.commune]), [['pg-1', 'Yopougon']])
+})

@@ -155,7 +155,8 @@ const isPharmacy = isPharmacyListing
 /** Ville/commune à partir des localisations de la fiche. */
 function placeOf(locations, extra = '') {
   const all = [...locations, extra].filter(Boolean).map(strip)
-  const commune = Object.keys(ABIDJAN_COMMUNES).find((c) => all.some((l) => l.includes(strip(c))))
+  // Mot entier : « ABOBODOUME » n'est pas « ABOBO ».
+  const commune = Object.keys(ABIDJAN_COMMUNES).find((c) => all.some((l) => ` ${l} `.includes(` ${strip(c)} `)))
   if (commune) return { city: 'Abidjan', commune }
   const city = Object.keys(CITIES).find((c) => all.some((l) => l.includes(strip(c))))
   if (city) return { city, commune: city }
